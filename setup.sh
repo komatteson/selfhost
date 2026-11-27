@@ -68,11 +68,14 @@ if ! have docker; then
   curl -fsSL https://get.docker.com | sudo sh
 fi
 sudo systemctl enable --now docker >/dev/null 2>&1 || true
-NEW_GROUP=0
+sudo docker info >/dev/null 2>&1 || die "Docker is installed but won't start. See: sudo systemctl status docker"
 if [[ " $(id -nG "$USER") " != *" docker "* ]]; then
   sudo usermod -aG docker "$USER"
-  NEW_GROUP=1
 fi
+# `id -nG` with no name is this login session. Joining the group only takes effect at the
+# next login, so until then everything that talks to Docker runs under `sg docker`.
+NEW_GROUP=0
+[[ " $(id -nG) " == *" docker "* ]] || NEW_GROUP=1
 ok "$(docker --version 2>/dev/null || sudo docker --version)"
 
 # ------------------------------------------------------------------ tailscale
