@@ -26,6 +26,7 @@ import settings
 BASE_DIR = Path(__file__).parent  # src/: code and static pages
 ROOT = BASE_DIR.parent  # Your config (.env, budget.yaml) lives at the repo root
 DATA_DIR = ROOT / "data"  # Private Plaid tokens, cache and snapshots
+DATA_DIR.mkdir(exist_ok=True)  # not in git: a fresh clone has no data/ folder
 load_dotenv(ROOT / ".env")
 
 PLAID_ENV = os.environ.get("PLAID_ENV", "sandbox").lower()
