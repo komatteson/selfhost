@@ -37,7 +37,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 [ "$(id -u)" -ne 0 ] || die "Run this as your normal user, not with sudo. It asks for sudo when it needs it."
 . /etc/os-release
-[[ " $ID $ID_LIKE " == *" debian "* || $ID == ubuntu ]] || die "This script supports Ubuntu/Debian only (found $PRETTY_NAME)."
+[[ " ${ID:-} ${ID_LIKE:-} " == *" debian "* || ${ID:-} == ubuntu ]] || die "This script supports Ubuntu/Debian only (found $PRETTY_NAME)."
 ARCH=$(uname -m)
 [ -n "${SUNSHINE_SHA256[$ARCH]:-}" ] || die "Unsupported CPU architecture: $ARCH"
 
