@@ -351,7 +351,7 @@ def start():
         sys.exit(f"{RED}Docker isn't running (or you lack permission). Start it and retry.{RESET}")
     # Create every bind-mounted folder ourselves. If one is missing, Docker creates it
     # owned by root and the service (running as our uid) crash-loops on "permission denied".
-    dirs = ["data/torrents", "data/media/movies", "data/media/tv"] + [
+    dirs = ["data", "data/torrents", "data/media", "data/media/movies", "data/media/tv", "config"] + [
         f"config/{d}" for d in ("jellyfin", "jellyfin-cache", "seerr", "radarr", "sonarr", "prowlarr", "qbittorrent", "pihole")]
     for d in dirs:
         (ROOT / d).mkdir(parents=True, exist_ok=True)
@@ -360,7 +360,7 @@ def start():
         print(f"{YELLOW}Fixing ownership of: {', '.join(root_owned)}{RESET}")
         subprocess.run(["docker", "run", "--rm", "-u", "0", "--entrypoint", "chown",
                         *[a for d in root_owned for a in ("-v", f"{ROOT / d}:/fix/{d.replace('/', '_')}")],
-                        "jellyfin/jellyfin:latest", f"{os.getuid()}:{os.getgid()}",
+                        "jellyfin/jellyfin:latest", "-R", f"{os.getuid()}:{os.getgid()}",
                         *[f"/fix/{d.replace('/', '_')}" for d in root_owned]], check=True)
     ip = lan_ip()
     sync_env_ips(ip)
