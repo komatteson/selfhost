@@ -2,12 +2,16 @@
 """Wire the stack together (idempotent). Run after `docker compose up -d`.
 
 - Radarr/Sonarr: library root folder + qBittorrent as download client
+- Radarr/Sonarr: tell Jellyfin to rescan the moment something is imported
 - Prowlarr: registers Radarr + Sonarr so indexers sync to both
 Prints the API keys Seerr asks for.
 """
+import datetime
 import json
 import pathlib
 import re
+import secrets
+import sqlite3
 import sys
 import time
 import urllib.error
@@ -114,6 +118,79 @@ def wire_notifications():
         print(f"{app}: phone notifications {'updated' if mine else 'added'}")
 
 
+JELLYFIN_DB = CONFIG / "jellyfin" / "data" / "jellyfin.db"
+JELLYFIN_KEY_NAME = "okm_tv"
+JELLYFIN_CONNECTION = "Jellyfin (rescan)"
+# What makes Radarr/Sonarr ask Jellyfin to rescan. Only events that change files in the
+# library; each app's schema says which of these it has.
+JELLYFIN_TRIGGERS = {"onDownload", "onUpgrade", "onImportComplete", "onRename",
+                     "onMovieDelete", "onMovieFileDelete", "onSeriesDelete", "onEpisodeFileDelete"}
+
+
+def jellyfin_api_key():
+    """(key, just_made): our own Jellyfin API key, made on first use. Jellyfin only lets an admin create keys
+    through its API, and setup has no admin login, so it's added to Jellyfin's key table
+    directly (the same table Dashboard -> API Keys shows). (None, False) until Jellyfin is set up."""
+    if not JELLYFIN_DB.exists():
+        return None, False
+    db = sqlite3.connect(JELLYFIN_DB, timeout=30)
+    try:
+        if not db.execute("select 1 from sqlite_master where name='ApiKeys'").fetchone():
+            return None, False
+        row = db.execute("select AccessToken from ApiKeys where Name=?", (JELLYFIN_KEY_NAME,)).fetchone()
+        if row:
+            return row[0], False
+        key = secrets.token_hex(16)
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
+        with db:
+            db.execute("insert into ApiKeys (DateCreated, DateLastActivity, Name, AccessToken) values (?, ?, ?, ?)",
+                       (now, now, JELLYFIN_KEY_NAME, key))
+        print(f"jellyfin: added API key '{JELLYFIN_KEY_NAME}'")
+        return key, True
+    finally:
+        db.close()
+
+
+def jellyfin_accepts(key):
+    try:
+        # Newer Jellyfin only takes keys in this header (not X-Emby-Token or ?api_key=).
+        req = urllib.request.Request("http://localhost:8096/System/Info",
+                                     headers={"Authorization": f'MediaBrowser Token="{key}"'})
+        urllib.request.urlopen(req, timeout=10)
+        return True
+    except Exception:
+        return False
+
+
+def wire_jellyfin():
+    """Radarr/Sonarr -> Jellyfin: rescan the library as soon as a download is imported,
+    instead of waiting for Jellyfin's own scan."""
+    key, new_key = jellyfin_api_key()
+    if not key or not jellyfin_accepts(key):
+        return  # Jellyfin's welcome wizard isn't done yet; picked up on a later start
+    for app in ("radarr", "sonarr"):
+        mine = next((n for n in call(app, "GET", "notification") if n["name"] == JELLYFIN_CONNECTION), None)
+        item = mine or next(s for s in call(app, "GET", "notification/schema") if s["implementation"] == "MediaBrowser")
+        flags = {k: k in JELLYFIN_TRIGGERS for k in item
+                 if k.startswith("on") and isinstance(item[k], bool)
+                 and item.get("supports" + k[0].upper() + k[1:], True)}
+        fields = {"host": "jellyfin", "port": 8096, "useSsl": False, "apiKey": key,
+                  "notify": False, "updateLibrary": True}
+        current = {f["name"]: f.get("value") for f in item["fields"]}
+        # Radarr/Sonarr show a saved key as "********", so it only counts as changed when
+        # visible, or when we just made a new one.
+        same = lambda k, v: current.get(k) == v or (k == "apiKey" and not new_key and set(str(current.get(k))) == {"*"})
+        if mine and all(mine[k] == v for k, v in flags.items()) and all(same(k, v) for k, v in fields.items()):
+            continue
+        item.update(flags, name=JELLYFIN_CONNECTION)
+        set_fields(item, fields)
+        if mine:
+            call(app, "PUT", f"notification/{mine['id']}", item)
+        else:
+            call(app, "POST", "notification", item)
+        print(f"{app}: Jellyfin rescan on import {'updated' if mine else 'added'}")
+
+
 def main(quiet=False):
     for app in APPS:
         APPS[app]["key"] = api_key(app)
@@ -148,6 +225,7 @@ def main(quiet=False):
         print(f"prowlarr: linked {impl}")
 
     wire_notifications()
+    wire_jellyfin()
 
     if quiet:
         return
