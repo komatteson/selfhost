@@ -55,8 +55,9 @@ for p in curl ca-certificates git python3 "$fuse"; do
   dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
 done
 if [ ${#missing[@]} -gt 0 ]; then
-  sudo apt-get update -qq
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}"
+  echo "  Installing: ${missing[*]}"
+  sudo apt-get update
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}"
 fi
 ok "curl, git, python3, $fuse"
 PY=/usr/bin/python3   # the system Python, not whatever venv this terminal has active
