@@ -130,6 +130,7 @@ ok "linger on"
 
 # ------------------------------------------------------------------ sunshine
 step "Sunshine (stream this desktop to Moonlight)"
+mkdir -p sunshine   # git does not keep the empty folder
 app=sunshine/sunshine.AppImage
 want=${SUNSHINE_SHA256[$ARCH]}
 if [ ! -f "$app" ] || [ "$(sha256sum "$app" | cut -d' ' -f1)" != "$want" ]; then
