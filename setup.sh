@@ -161,14 +161,22 @@ if [ ! -f "$conf" ] && [ "${XDG_SESSION_TYPE:-}" = x11 ]; then
   mkdir -p "$(dirname "$conf")"
   echo "capture = x11" > "$conf"   # the default (KMS) capture needs root on X11 desktops
 fi
+if [ "${XDG_SESSION_TYPE:-}" = wayland ] && [ "$AUTOLOGIN" = 0 ]; then
+  note "You're on Wayland. Sunshine can only capture it after someone at this computer"
+  note "clicks \"Share\", so Moonlight can't unlock it remotely. Re-run with --autologin"
+  note "(switches the login to Xorg), or pick \"GNOME on Xorg\" from the gear on the login screen."
+fi
 
 if [ "$AUTOLOGIN" = 1 ]; then
   step "Log in at boot, then lock"
-  gdm=/etc/gdm3/custom.conf
+  gdm=/etc/gdm3/custom.conf                        # Ubuntu
+  [ -f "$gdm" ] || gdm=/etc/gdm3/daemon.conf       # Debian
   if [ -f "$gdm" ]; then
-    if ! grep -qx "AutomaticLogin=$USER" "$gdm"; then
-      sudo sed -i -E '/^[[:space:]]*AutomaticLogin(Enable)?[[:space:]]*=/d' "$gdm"
-      sudo sed -i "/^\[daemon\]/a AutomaticLoginEnable=true\nAutomaticLogin=$USER" "$gdm"
+    if ! grep -qx "AutomaticLogin=$USER" "$gdm" || ! grep -qx "WaylandEnable=false" "$gdm"; then
+      sudo sed -i -E '/^[[:space:]]*(AutomaticLogin(Enable)?|WaylandEnable)[[:space:]]*=/d' "$gdm"
+      # Xorg, because Sunshine can't capture a Wayland desktop without a click at the screen.
+      sudo sed -i "/^\[daemon\]/a AutomaticLoginEnable=true\nAutomaticLogin=$USER\nWaylandEnable=false" "$gdm"
+      note "Takes effect at the next reboot."
     fi
     mkdir -p "$HOME/.config/autostart"
     cat > "$HOME/.config/autostart/self_host-lock-on-login.desktop" <<'EOF'
@@ -179,7 +187,7 @@ Comment=Auto-login starts Sunshine; this locks the screen right after.
 Exec=sh -c 'sleep 5 && loginctl lock-session'
 X-GNOME-Autostart-enabled=true
 EOF
-    ok "auto-login on, screen locks 5 s after boot"
+    ok "auto-login (Xorg) on, screen locks 5 s after boot"
   else
     note "Auto-login is only automated for GNOME (GDM). Set it up in your login manager's settings."
   fi

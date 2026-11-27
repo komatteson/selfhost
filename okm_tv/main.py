@@ -324,7 +324,7 @@ def start():
     if subprocess.run(["docker", "network", "inspect", "selfhost"], capture_output=True).returncode != 0:
         subprocess.run(["docker", "network", "create", "selfhost"], capture_output=True, check=True)
     print("Starting containers…")
-    compose("up", "-d", "--quiet-pull")
+    compose("up", "-d")
     print("Waiting for services…")
     for name, port in [("Jellyfin", 8096), ("Seerr", 5055), ("Radarr", 7878),
                        ("Sonarr", 8989), ("Prowlarr", 9696), ("qBittorrent", 8080)]:

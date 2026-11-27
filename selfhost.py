@@ -247,7 +247,7 @@ def start(app, units_changed):
         if app == "materialious":
             env["COOKIE_SECRET"] = made_once(a["dir"] / ".cookie_secret", 32)
         (a["dir"] / ".env").write_text("".join(f"{k}={v}\n" for k, v in env.items()))
-        run("docker", "compose", "up", "-d", "--quiet-pull", cwd=a["dir"], check=True, quiet=False)
+        run("docker", "compose", "up", "-d", cwd=a["dir"], check=True, quiet=False)
         for _ in range(30):
             if healthy(app):
                 break
