@@ -1,0 +1,104 @@
+/* Phone layout, shared by every page. Loaded after each page's own <style>, so it only
+   adjusts what a narrow screen needs; the desktop layout is left as it is. */
+
+/* A grid column sized "auto" grows to fit its widest child (a 6-column table), which
+   pushed every page wider than a phone. minmax(0, 1fr) keeps it to the screen. */
+main { grid-template-columns: minmax(0, 1fr); }
+body { -webkit-text-size-adjust: 100%; }
+/* Charts: a sideways drag scrubs the chart, an up/down drag still scrolls the page. */
+.chart svg { touch-action: pan-y; }
+
+@media (max-width: 700px) {
+  /* Header: title, sync time and Refresh on one line; the tabs below it scroll sideways. */
+  header { padding: 10px 16px 0; gap: 6px 8px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin-right: auto; }
+  header .synced, header .slots { font-size: 11px; }
+  header .badge { font-size: 10px; padding: 2px 7px; }
+  header button { padding: 5px 12px; }
+  nav { order: 10; flex: 1 0 100%; margin: 0 -16px; padding: 0 10px 8px; overflow-x: auto; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { white-space: nowrap; padding: 6px 10px; }
+
+  main { padding: 16px 16px 48px; gap: 16px; }
+  .card, .person { padding: 16px; border-radius: 12px; }
+  .grid2, .tiles { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .hero { font-size: 38px; }
+  .hero small { font-size: 16px; }
+  /* "Show as table" under each chart: the table scrolls sideways if it's wider. */
+  details { overflow-x: auto; }
+
+  /* iOS zooms into any field under 16px when it's tapped. */
+  input, select, textarea { font-size: 16px !important; }
+
+  /* Filter bars: each segmented control scrolls sideways instead of wrapping. */
+  .filters { gap: 8px; }
+  .filters h2 { font-size: 16px; flex: 1 0 100%; margin: 0; }
+  .seg { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .seg::-webkit-scrollbar { display: none; }
+  .seg button { white-space: nowrap; flex: none; }
+  .custom.show { flex-wrap: wrap; }
+  .custom input { flex: 1; min-width: 0; }
+  /* The sticky bars on Analytics and Balances, which reach out to the screen edges. */
+  main > .filters:first-child { margin: -16px -16px 0; padding: 10px 16px; }
+  body > .filters { padding: 10px 16px; }
+
+  /* One person's row in a bucket or goal: name and bar, with the numbers underneath. */
+  .pm { grid-template-columns: 52px 1fr; row-gap: 2px; padding: 4px 0; }
+  .pm .val, .pm .na { grid-column: 1 / -1; text-align: left; white-space: normal; }
+
+  /* Recurring payments: name and amount on top, details below. */
+  .rec, .rec.sug { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .rec > .meta, .rec .state { grid-column: 1 / -1; }
+  .rec .state { text-align: left; }
+  .rec .btns { grid-column: 1 / -1; justify-content: flex-start; margin-top: 4px; }
+
+  /* Transactions: each row becomes a small block, description and amount on the first
+     line, then date, person, category and how it counts. */
+  .scroll { max-height: none; overflow: visible; }
+  #txns { display: block; }
+  table:has(#txns) thead { display: none; }
+  table:has(#txns) { display: block; }
+  #txns tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--grid); }
+  #txns tr::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
+  #txns td { display: block; border: 0; padding: 0; font-size: 13px; color: var(--text-2); }
+  #txns td:nth-child(1) { order: 4; }
+  #txns td:nth-child(2) { order: 5; }
+  #txns td:nth-child(3) { order: 1; flex: 1 1 0; min-width: 0; font-size: 15px; color: var(--text); }
+  #txns td:nth-child(4) { order: 6; }
+  #txns td:nth-child(5) { order: 7; }
+  #txns td.num { order: 2; font-size: 15px; color: var(--text); }
+  #txns td.num.in { color: var(--success-text); }
+  #txns tr.transfer td { color: var(--muted); }
+  #txns tr.fold { padding-left: 16px; border-bottom-style: dashed; }
+  #txns tr.fold td:first-child { padding-left: 0; }
+  #txns td[colspan="6"] { flex: 1; }
+  /* No hover on a phone, so the "Recurring?" and "Paid back?" shortcuts stay visible. */
+  button.track-btn { opacity: .8; padding: 2px 0 0; margin-right: 8px; }
+
+  /* Popups open as a sheet from the bottom of the screen, whatever was tapped. */
+  .popover { position: fixed !important; top: auto !important; left: 0 !important; right: 0; bottom: 0;
+    width: auto !important; max-height: 85vh; overflow-y: auto; border-radius: 16px 16px 0 0;
+    padding: 20px 16px 28px; box-shadow: 0 -8px 40px rgba(0,0,0,.3); }
+  .popover .actions button { padding: 9px 16px; }
+  .fold-list { max-height: 40vh; }
+
+  /* Settings: two fields per line, the remove (×) button in the corner. */
+  .row { position: relative; }
+  .row.bucket, .row.goal, .row.recurring { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .row.rule { grid-template-columns: minmax(0, 1fr); }
+  .row.bucket > label:first-child, .row.goal > label:first-child,
+  .row.rule > label:first-child, .row.recurring > label:first-child { grid-column: 1 / -1; margin-right: 40px; }
+  .row > button.icon { position: absolute; top: 34px; right: 0; padding: 8px 10px; }
+  .row label.check { padding-bottom: 9px; }
+  .savebar { padding: 10px 16px; gap: 8px; flex-wrap: wrap; }
+  .savebar .msg { flex: 1 0 100%; text-align: center; font-size: 13px; }
+  main:has(+ .savebar) { padding-bottom: 140px; }
+
+  /* Connect accounts */
+  main#people { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 16px; }
+}
+
+/* The environment badge only matters when it isn't production; on a phone it costs a line. */
+@media (max-width: 700px) {
+  .badge[data-env="production"], .badge.production { display: none; }
+}

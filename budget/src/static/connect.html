@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budget · Connect accounts</title>
+  <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
+  <style>
+    :root { --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #6b7280; --line: #e5e7eb; --accent: #2563eb; --warn: #b45309; --warn-bg: #fef3c7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; align-items: center; gap: 12px; padding: 20px 32px; border-bottom: 1px solid var(--line); background: var(--card); }
+    header h1 { font-size: 20px; margin: 0; }
+    .badge { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; }
+    .badge.sandbox { background: #e0e7ff; color: #3730a3; }
+    .badge.production { background: #dcfce7; color: #166534; }
+    .slots { color: var(--muted); font-size: 14px; }
+    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; padding: 32px; max-width: 1100px; margin: 0 auto; }
+    .person { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+    .person h2 { margin: 0 0 12px; font-size: 18px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+    button.secondary { background: #fff; color: var(--accent); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .item { border-top: 1px solid var(--line); padding: 12px 0; }
+    .item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .item-head strong { font-size: 15px; }
+    .kind { font-size: 12px; color: var(--muted); }
+    .account { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); padding: 2px 0; }
+    .account .bal { color: var(--text); font-variant-numeric: tabular-nums; }
+    .account .bal.owed { color: #d03b3b; }
+    .account .bal.owed small { font-size: 12px; margin-left: 4px; }
+    nav { display: flex; gap: 4px; flex: 1; }
+    nav a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+    nav a.active { background: var(--bg); color: var(--text); font-weight: 600; }
+    .error { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .empty { color: var(--muted); font-size: 14px; }
+    #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; display: none; max-width: 90vw; }
+  </style>
+  <link rel="stylesheet" href="/static/mobile.css">
+</head>
+<body>
+  <header>
+    <h1>Budget</h1>
+    <nav><a href="/">Budget</a><a href="/analytics">Analytics</a><a href="/balances">Balances</a><a href="/settings">Settings</a><a href="/connect" class="active">Connect accounts</a></nav>
+    <span id="slots" class="slots"></span>
+    <span id="env" class="badge"></span>
+  </header>
+  <main id="people"></main>
+  <div id="toast"></div>
+
+<script>
+let config;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+function toast(msg, ms = 4000) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.style.display = "none", ms);
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error_message || data.error_code || res.statusText);
+  return data;
+}
+
+function openLink(linkToken, onSuccess) {
+  Plaid.create({
+    token: linkToken,
+    onSuccess,
+    onExit: err => { if (err) toast(`Link closed: ${err.display_message || err.error_message || err.error_code}`); },
+  }).open();
+}
+
+async function connect(person, kind, items) {
+  if (config.env === "production") {
+    const theirs = items.filter(i => i.person === person).map(i => i.institution);
+    const msg = `This uses 1 of your ${config.item_limit} free Plaid connections (${config.items_used} used).\n\n`
+      + (theirs.length ? `${person} has already linked: ${theirs.join(", ")}.\nDon't link the same login twice.\n\n` : "")
+      + "Continue?";
+    if (!confirm(msg)) return;
+  }
+  try {
+    const { link_token } = await api("/api/link_token", { person, kind });
+    openLink(link_token, async (public_token, metadata) => {
+      const res = await api("/api/exchange", { public_token, person, kind, institution: metadata.institution });
+      toast(res.duplicate
+        ? `Linked ${metadata.institution.name}, but ${person} already had it linked. This used an extra connection.`
+        : `Linked ${metadata.institution.name} for ${person}`, 6000);
+      refresh();
+    });
+  } catch (e) { toast(e.message); }
+}
+
+async function reconnect(itemId) {
+  try {
+    const { link_token } = await api("/api/link_token", { item_id: itemId });
+    openLink(link_token, () => { toast("Reconnected"); refresh(); });
+  } catch (e) { toast(e.message); }
+}
+
+function renderItem(item) {
+  // Plaid reports card/loan balances as positive amounts owed, not money you have.
+  const owed = a => a.type === "credit" || a.type === "loan";
+  const accounts = (item.accounts || []).map(a => `
+    <div class="account"><span>${esc(a.name)}${a.mask ? ` ••${esc(a.mask)}` : ""}</span>${owed(a)
+      ? `<span class="bal owed">−${money(a.balance)}<small>owed</small></span>`
+      : `<span class="bal">${money(a.balance)}</span>`}</div>`).join("");
+  const error = item.error_code ? `
+    <div class="error"><span>${item.error_code === "ITEM_LOGIN_REQUIRED" ? "Login expired" : esc(item.error_message || item.error_code)}</span>
+      <button class="secondary" onclick="reconnect('${esc(item.item_id)}')">Reconnect</button></div>` : "";
+  return `
+    <div class="item">
+      <div class="item-head"><strong>${esc(item.institution)}</strong><span class="kind">${item.kind === "investment" ? "Retirement / investment" : "Bank / card"}</span></div>
+      ${accounts}${error}
+    </div>`;
+}
+
+async function refresh() {
+  config = await api("/api/config");
+  const { items } = await api("/api/items");
+
+  const env = document.getElementById("env");
+  env.textContent = config.env;
+  env.className = `badge ${config.env}`;
+  document.getElementById("slots").textContent = config.env === "production"
+    ? `${config.items_used} / ${config.item_limit} connections used` : "Test data only";
+
+  const main = document.getElementById("people");
+  main.innerHTML = config.people.map((person, idx) => {
+    const theirs = items.filter(i => i.person === person);
+    return `
+      <section class="person">
+        <h2>${esc(person)}</h2>
+        <div class="actions">
+          <button data-idx="${idx}" data-kind="bank">+ Bank / credit card</button>
+          <button data-idx="${idx}" data-kind="investment" class="secondary">+ Retirement / investment</button>
+        </div>
+        ${theirs.length ? theirs.map(renderItem).join("") : `<p class="empty">No accounts linked yet.</p>`}
+      </section>`;
+  }).join("");
+
+  main.querySelectorAll("button[data-kind]").forEach(btn =>
+    btn.onclick = () => connect(config.people[btn.dataset.idx], btn.dataset.kind, items));
+}
+
+refresh().catch(e => toast(`Failed to load: ${e.message}`));
+</script>
+</body>
+</html>

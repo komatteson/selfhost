@@ -1,0 +1,26 @@
+# Everything below is either a secret, personal data, or rebuilt by ./setup.sh.
+
+# Secrets and per-machine settings
+.env
+*.env
+!.env.example
+materialious/.cookie_secret
+
+# Personal data
+budget/budget.yaml
+budget/data/
+workout-tracker/data/
+workout-tracker/data.json
+materialious/data/
+notify/cache/
+okm_tv/data/
+okm_tv/config/*
+!okm_tv/config/jellyfin-web.base.json
+
+# Downloaded or generated
+sunshine/*.AppImage
+.state/
+.venv/
+__pycache__/
+*.log
+.vscode/

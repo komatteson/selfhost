@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budget</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f9f9f7; --surface: #fcfcfb; --border: rgba(11,11,11,0.10);
+      --text: #0b0b0b; --text-2: #52514e; --muted: #898781; --grid: #e1e0d9;
+      --accent: #2a78d6; --track: #cde2fb; --success-text: #006300;
+      --warning: #fab219; --critical: #d03b3b; --good: #0ca30c; --axis: #c3c2b7;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --page: #0d0d0d; --surface: #1a1a19; --border: rgba(255,255,255,0.10);
+        --text: #ffffff; --text-2: #c3c2b7; --muted: #898781; --grid: #2c2c2a;
+        --accent: #3987e5; --track: #184f95; --success-text: #0ca30c; --axis: #383835;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--page); color: var(--text); }
+    header { display: flex; align-items: center; gap: 16px; padding: 16px 32px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+    header h1 { font-size: 20px; margin: 0; }
+    nav { display: flex; gap: 4px; flex: 1; }
+    nav a { color: var(--text-2); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+    nav a.active { background: var(--page); color: var(--text); font-weight: 600; }
+    .synced { color: var(--muted); font-size: 13px; }
+    button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+    button:disabled { opacity: .5; cursor: wait; }
+    .badge { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; background: var(--track); color: var(--text); }
+    main { max-width: 1100px; margin: 0 auto; padding: 24px 32px 64px; display: grid; gap: 24px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+    h2 { font-size: 16px; margin: 0 0 16px; }
+    .sub { color: var(--text-2); font-size: 14px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
+    .note { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px; font-size: 14px; color: var(--text-2); }
+    tr.total td { border-bottom: 0; font-weight: 600; }
+    .warn { background: color-mix(in srgb, var(--warning) 18%, var(--surface)); border: 1px solid var(--warning); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+
+    /* Hero */
+    .hero-label { font-size: 14px; color: var(--text-2); }
+    .hero { font-size: 52px; font-weight: 600; line-height: 1.1; margin: 4px 0; }
+    .hero small { font-size: 20px; font-weight: 400; color: var(--text-2); }
+
+    /* KPI tiles */
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; }
+    .tile .who { font-weight: 600; margin-bottom: 8px; }
+    .tile .disposable { border-bottom: 1px solid var(--grid); padding-bottom: 12px; margin-bottom: 8px; }
+    .tile .disposable .label { font-size: 13px; color: var(--text-2); }
+    .tile .disposable .value { font-size: 32px; font-weight: 600; line-height: 1.15; }
+    .tile .disposable.short .value { color: var(--critical); }
+    .tile .disposable .why { font-size: 13px; color: var(--muted); }
+    .tile .row { display: flex; justify-content: space-between; font-size: 14px; color: var(--text-2); padding: 2px 0; }
+    .tile .row b { color: var(--text); font-size: 18px; font-weight: 600; }
+
+    /* Meters */
+    .meter-row { padding: 10px 0; }
+    .meter-row + .meter-row { border-top: 1px solid var(--grid); }
+    .meter-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+    .meter-head strong { font-size: 15px; }
+    .track { height: 10px; border-radius: 4px; background: var(--track); overflow: hidden; }
+    .fill { height: 100%; border-radius: 4px; background: var(--accent); }
+    .fill.warning { background: var(--warning); }
+    .fill.critical { background: var(--critical); }
+    .fill.good { background: var(--good); }
+    .meter-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--muted); }
+    .status { font-weight: 600; color: var(--text); }
+    .pm { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 10px; font-size: 13px; padding: 3px 0; }
+    .pm .who { color: var(--text-2); }
+    .pm .val { color: var(--text-2); text-align: right; white-space: nowrap; }
+    .pm .val b { color: var(--text); font-weight: 600; }
+    .pm .na { color: var(--muted); }
+    .tile .meter-foot { margin-top: 6px; }
+    .tile .track { margin-top: 8px; }
+    .tile .share { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; font-weight: 500; color: var(--muted); font-size: 13px; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+    td { padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tr.transfer td { color: var(--muted); }
+    .in { color: var(--success-text); }
+    .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--grid); color: var(--text-2); white-space: nowrap; }
+    .bar { height: 8px; border-radius: 0 4px 4px 0; background: var(--accent); min-width: 2px; }
+    .scroll { max-height: 520px; overflow: auto; }
+    .empty { text-align: center; padding: 48px; }
+    a { color: var(--accent); }
+
+    /* Card header with an action on the right */
+    .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .card-head h2 { margin: 0; }
+    .card-head a { font-size: 14px; text-decoration: none; }
+    .card-head select { font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+    tr.clickable { cursor: pointer; }
+    .goalbars { margin-top: 16px; display: grid; gap: 14px; }
+    .goalbar .meter-head { margin-bottom: 6px; }
+    .goalbar .meter-head strong { font-size: 16px; }
+    .goalbar .track { height: 18px; border-radius: 6px; }
+    .goalbar .fill { border-radius: 6px; }
+    .goalbar.hit .meter-head .sub { color: var(--success-text); font-weight: 600; }
+    .projected { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--grid); font-size: 14px; color: var(--text-2); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .projected b { color: var(--text); }
+    .rec { display: grid; grid-template-columns: 1.6fr 0.8fr 1fr 1.6fr; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--grid); font-size: 14px; }
+    .rec:last-child { border-bottom: 0; }
+    .rec .meta { color: var(--muted); font-size: 13px; }
+    .rec .amt { text-align: right; font-variant-numeric: tabular-nums; }
+    .rec .state { text-align: right; color: var(--text-2); }
+    .rec .state b { color: var(--text); }
+    .rec.sug { grid-template-columns: 1.6fr 0.8fr 1fr 1.6fr; }
+    .rec .btns { display: flex; justify-content: flex-end; gap: 6px; }
+    .rec .btns button { padding: 3px 10px; font-size: 13px; }
+    h3.sub-head { font-size: 14px; margin: 20px 0 4px; }
+    button.track-btn { border: 0; padding: 0 6px; color: var(--muted); font-size: 12px; opacity: 0; }
+    tr:hover button.track-btn, button.track-btn:focus-visible { opacity: 1; }
+    button.track-btn:hover { color: var(--accent); }
+    tr.clickable:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+    button.cat { border: 0; padding: 0; color: inherit; font-size: inherit; text-align: left; border-bottom: 1px dashed var(--muted); border-radius: 0; }
+    /* Money back folded into the spending it pays for */
+    tr.fold td { color: var(--muted); border-bottom: 1px dashed var(--grid); }
+    tr.fold td:first-child { padding-left: 20px; }
+    .gross { color: var(--muted); text-decoration: line-through; font-size: 13px; margin-right: 4px; }
+    .folds { border: 0; padding: 0; color: var(--success-text); font-size: 12px; border-radius: 0; }
+    .folds:hover { text-decoration: underline; }
+    /* What a partly reimbursed bill cost before the money back, above what it really costs. */
+    .rec .was { font-size: 12px; color: var(--muted); text-decoration: line-through; }
+    .rec-note { grid-column: 1 / -1; font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .rec-note .folds { color: var(--accent); margin-left: 6px; }
+    .fold-list { max-height: 220px; overflow-y: auto; margin-top: 8px; display: grid; gap: 2px; }
+    button.fold-pick { display: grid; gap: 1px; width: 100%; text-align: left; border: 0; border-radius: 8px; padding: 6px 8px; color: var(--text); font-size: 13px; }
+    button.fold-pick:hover { background: var(--page); }
+    button.fold-pick .muted { font-size: 12px; }
+    button.cat:hover { color: var(--accent); border-color: var(--accent); }
+    td.nowrap { white-space: nowrap; }
+    .popover { position: absolute; z-index: 10; width: 340px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 16px; display: none; font-size: 14px; }
+    .popover h3 { margin: 0 0 2px; font-size: 15px; }
+    .popover label { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; color: var(--text-2); }
+    .popover select, .popover input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); width: 100%; }
+    .popover label.check { display: flex; align-items: center; gap: 8px; }
+    .popover label.check input { width: auto; }
+    .popover .preview { margin-top: 6px; font-size: 12px; color: var(--muted); word-break: break-word; }
+    .popover .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .popover .actions .primary { background: var(--accent); color: #fff; }
+    .popover .error { color: var(--critical); font-size: 13px; margin-top: 8px; }
+
+    /* Range picker */
+    .filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+    .filters h2 { margin: 0 12px 0 0; font-size: 18px; }
+    .seg { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px; flex-wrap: wrap; }
+    .seg button { border: 0; color: var(--text-2); padding: 5px 12px; border-radius: 7px; }
+    .seg button.on { background: var(--accent); color: #fff; }
+    .custom { display: none; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+    .custom.show { display: flex; }
+    .custom input { font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+  </style>
+  <link rel="stylesheet" href="/static/mobile.css">
+</head>
+<body>
+  <header>
+    <h1>Budget</h1>
+    <nav><a href="/" class="active">Budget</a><a href="/analytics">Analytics</a><a href="/balances">Balances</a><a href="/settings">Settings</a><a href="/connect">Connect accounts</a></nav>
+    <span id="synced" class="synced"></span>
+    <button id="refresh">Refresh</button>
+    <span id="env" class="badge"></span>
+  </header>
+  <main id="main"><p class="muted">Loading…</p></main>
+  <div class="popover" id="relabel" role="dialog" aria-label="Relabel transaction"></div>
+
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (n, cents = false) => (n ?? 0).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: cents ? 2 : 0, minimumFractionDigits: cents ? 2 : 0 });
+const fmtDate = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const fmtMonthName = (ym, short = false) => new Date(ym + "-01T00:00").toLocaleDateString("en-US", { month: short ? "short" : "long", year: "numeric" });
+const fmtDateYear = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const pct = (a, b) => b > 0 ? Math.max(0, Math.min(100, a / b * 100)) : 0;
+
+function ago(iso) {
+  if (!iso) return "Never synced";
+  const mins = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (mins < 1) return "Updated just now";
+  if (mins < 60) return `Updated ${mins} min ago`;
+  const hrs = Math.round(mins / 60);
+  return hrs < 24 ? `Updated ${hrs}h ago` : `Updated ${Math.round(hrs / 24)}d ago`;
+}
+
+function meter({ name, right, value, max, state = "", foot = "", status = "" }) {
+  return `
+    <div class="meter-row" title="${esc(name)}: ${money(value)} of ${money(max)}">
+      <div class="meter-head"><strong>${esc(name)}</strong><span class="sub">${right}</span></div>
+      <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}" aria-label="${esc(name)}">
+        <div class="fill ${state}" style="width:${pct(value, max)}%"></div>
+      </div>
+      <div class="meter-foot"><span>${foot}</span><span class="status">${status}</span></div>
+    </div>`;
+}
+
+function savingsStatus(saved, target, past) {
+  if (target <= 0) return "No target";
+  if (saved >= target) return past ? "✓ Hit target" : "✓ On track";
+  return past ? `${money(target - saved)} short` : `${money(target - saved)} to go`;
+}
+
+// One person's row inside a bucket or goal: name, bar, and the numbers.
+function personMeter({ name, value, max, state = "", text }) {
+  return `
+    <div class="pm" title="${esc(name)}: ${money(value)} of ${money(max)}">
+      <span class="who">${esc(name)}</span>
+      <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}" aria-label="${esc(name)}">
+        <div class="fill ${state}" style="width:${pct(value, max)}%"></div>
+      </div>
+      <span class="val">${text}</span>
+    </div>`;
+}
+
+function bucketMeter(b) {
+  const unit = b.period === "weekly" ? "week" : "month";
+  const foot = b.people.map(p => `${esc(p.name)} ${money(p.base_limit)}/${unit}`);
+  if (b.resets) foot.push(`Resets ${fmtDate(b.resets)}`);
+  return `
+    <div class="meter-row">
+      <div class="meter-head"><strong>${esc(b.name)}</strong><span class="sub">${b.people.length ? "" : "No limits set"}</span></div>
+      ${b.people.map(p => {
+        const left = p.limit - p.spent, ratio = p.limit > 0 ? p.spent / p.limit : 0;
+        const state = ratio > 1 ? "critical" : ratio >= 0.85 ? "warning" : "";
+        const status = ratio > 1 ? `⚠ over by ${money(-left)}` : ratio >= 0.85 ? `! ${money(left)} left` : `${money(left)} left`;
+        const week = p.this_week != null ? ` · this week ${money(p.this_week)}` : "";
+        return personMeter({ name: p.name, value: p.spent, max: p.limit, state,
+          text: `<b>${money(p.spent)}</b> of ${money(p.limit)} · ${status}${week}${p.upcoming > 0 ? ` · ${money(p.upcoming)} recurring due` : ""}` });
+      }).join("")}
+      <div class="meter-foot"><span>${foot.join(" · ")}</span></div>
+    </div>`;
+}
+
+function goalMeter(g) {
+  const done = g.saved >= g.target;
+  return `
+    <div class="meter-row">
+      <div class="meter-head"><strong>${esc(g.name)}</strong><span class="sub">${money(g.saved)} of ${money(g.target)}${done ? " · ✓ Reached" : ""}</span></div>
+      ${g.people.map(p => p.target > 0
+        ? personMeter({ name: p.name, value: p.saved, max: p.target, state: p.saved >= p.target ? "good" : "",
+            text: p.saved >= p.target ? `<b>${money(p.saved)}</b> of ${money(p.target)} · ✓` : `<b>${money(p.saved)}</b> of ${money(p.target)} · ${money(p.monthly_needed)}/mo` })
+        : `<div class="pm"><span class="who">${esc(p.name)}</span><span class="na">No share (no recent income)</span><span></span></div>`).join("")}
+      <div class="meter-foot"><span>By ${fmtDateYear(g.by)} · ${g.months_left} month${g.months_left === 1 ? "" : "s"} left</span><span class="status">${done ? "" : `${money(g.monthly_needed)}/mo together`}</span></div>
+    </div>`;
+}
+
+let dash, catFilter = "", catalog, showSettled = false;
+// Targets whose folded-in reimbursements are revealed, kept across re-renders.
+const unfoldedRows = new Set();
+
+// Transaction list, filtered by broad category. Re-rendered on its own so filtering is instant.
+function renderTransactions() {
+  const counts = {};
+  dash.transactions.forEach(t => {
+    counts[t.primary] = counts[t.primary] || { label: t.primary_label, n: 0 };
+    counts[t.primary].n++;
+  });
+  if (catFilter && !counts[catFilter]) counts[catFilter] = { label: catFilter, n: 0 };
+  const select = document.getElementById("catfilter");
+  select.innerHTML = `<option value="">All categories (${dash.transactions.length})</option>`
+    + Object.entries(counts).sort((a, b) => a[1].label.localeCompare(b[1].label))
+      .map(([code, c]) => `<option value="${esc(code)}" ${code === catFilter ? "selected" : ""}>${esc(c.label)} (${c.n})</option>`).join("");
+
+  const all = dash.transactions.map((t, i) => ({ t, i })).filter(({ t }) => !catFilter || t.primary === catFilter);
+  // Spending that was paid back in full is hidden: it cost nothing in the end.
+  const settled = all.filter(({ t }) => t.settled);
+  const rows = showSettled ? all : all.filter(({ t }) => !t.settled);
+  const spent = rows.reduce((sum, { t }) => sum + (t.kind === "spending" ? t.amount : 0), 0);
+  const hidden = settled.length && !showSettled
+    ? ` <button class="folds" id="showsettled">Show ${settled.length} fully reimbursed</button>`
+    : settled.length ? ` <button class="folds" id="showsettled">Hide ${settled.length} fully reimbursed</button>` : "";
+  document.getElementById("txnsummary").innerHTML = (catFilter
+    ? `${rows.length} transaction${rows.length === 1 ? "" : "s"} · ${money(spent, true)} spent`
+    : `${rows.length} transactions · ${money(spent, true)} spent`) + hidden;
+
+  document.getElementById("txns").innerHTML = rows.map(({ t, i }) => {
+    const back = t.offsets.reduce((sum, c) => sum + c.amount, 0);  // negative: money in
+    const open = unfoldedRows.has(t.id);
+    const folds = t.offsets.length
+      ? ` <button class="folds" data-expand="${esc(t.id)}">`
+        + `${open ? "▾" : "▸"} ${money(-back, true)} back${t.settled ? "" : ` from ${t.offsets.length}`}</button>`
+      : "";
+    // Any money coming in can be assigned to spending it pays for -- a Venmo repayment,
+    // a refund posted to the card, a split bill settled later.
+    const canFold = t.amount < 0 && !t.offsets.length;
+    return `
+    <tr class="${t.kind === "transfer" ? "transfer" : ""}">
+      <td class="nowrap"><button class="cat" data-move="${i}" title="Change month">${fmtDate(t.date)}</button>${t.counted_in ? ` <span class="pill" title="Paid ${fmtDate(t.date)}">→ ${esc(fmtMonthName(t.counted_in, true))}</span>` : ""}</td>
+      <td>${esc(t.person)}</td>
+      <td><button class="cat" data-rename="${i}" title="${t.renamed ? esc(t.name) : "Rename"}">${esc(t.label)}</button>${t.renamed === "custom" ? ` <span class="pill" title="${esc(t.name)}">renamed</span>` : ""}${t.pending ? ` <span class="pill">pending</span>` : ""}${folds}${t.recurring ? ` <span class="pill" title="${esc(t.recurring)}">↻${t.renamed === "recurring" ? "" : ` ${esc(t.recurring)}`}</span>`
+        : (t.kind === "spending" && t.amount > 0) || (t.kind === "income" && t.amount < 0) ? ` <button class="track-btn" data-track="${i}" aria-label="Track ${esc(t.label)} as recurring">↻ Recurring?</button>` : ""}${canFold ? ` <button class="track-btn" data-fold="${i}" aria-label="Fold ${esc(t.label)} into spending">⤵ Paid back?</button>` : ""}</td>
+      <td><button class="cat" data-relabel="${i}" title="${esc(t.primary_label)}">${esc(t.category)}</button>${t.overridden ? ` <span class="pill">edited</span>` : ""}</td>
+      <td><span class="pill">${t.settled ? "Fully paid back" : t.between_people ? "Between you" : t.kind === "transfer" ? "Not counted" : t.kind === "income" ? "Income" : t.bucket ? esc(t.bucket) : t.no_detail ? "Card spending" : t.amount < 0 ? "Money back" : "Spending"}</span></td>
+      <td class="num ${t.amount < 0 ? "in" : ""}">${t.gross != null ? `<span class="gross">${money(t.gross, true)}</span>` : ""}${t.amount < 0 ? "+" + money(-t.amount, true) : money(t.amount, true)}</td>
+    </tr>` + (open ? t.offsets.map(c => `
+    <tr class="fold">
+      <td class="nowrap">${fmtDate(c.date)}</td>
+      <td>${esc(c.person)}</td>
+      <td>↳ ${esc(c.label)}${c.auto ? ` <span class="pill">auto</span>` : ""} <button class="track-btn" data-unfold="${esc(c.id)}" data-auto="${c.auto ? 1 : ""}">✕ unfold</button></td>
+      <td colspan="2">Subtracted from ${esc(t.label)}</td>
+      <td class="num in">+${money(-c.amount, true)}</td>
+    </tr>`).join("") : "");
+  }).join("") || `<tr><td colspan="6" class="muted">No transactions.</td></tr>`;
+}
+
+function categoryOptions(selected) {
+  const opt = (code, text) => `<option value="${esc(code)}" ${code === selected ? "selected" : ""}>${esc(text)}</option>`;
+  return `<optgroup label="Special">${catalog.special.map(c => opt(c.code, c.label)).join("")}</optgroup>`
+    + catalog.groups.map(g => `<optgroup label="${esc(g.label)}">${opt(g.code, `${g.label} (general)`)}${g.categories.map(c => opt(c.code, c.label)).join("")}</optgroup>`).join("");
+}
+
+// Relabel popover: saves a rule so this and future transactions with matching names get the new category.
+async function openRelabel(button, t) {
+  catalog = catalog || (await fetch("/api/budget").then(r => r.json())).categories;
+  const pop = document.getElementById("relabel");
+  pop.innerHTML = `
+    <h3>Change category</h3>
+    <div class="muted"></div>
+    <label>New category<select id="rl-cat">${categoryOptions(t.detailed)}</select></label>
+    <label><span><input type="radio" name="rl-scope" value="one" checked style="width:auto"> This one</span></label>
+    <label><span><input type="radio" name="rl-scope" value="rule" style="width:auto"> Every name containing</span></label>
+    <input id="rl-match" disabled>
+    <div class="preview" id="rl-preview"></div>
+    <div class="error" id="rl-error"></div>
+    <div class="actions">${t.overridden ? `<button id="rl-clear">Reset</button>` : ""}<button id="rl-cancel">Cancel</button><button class="primary" id="rl-save">Save</button></div>`;
+  pop.querySelector(".muted").textContent = t.label === t.name ? t.name : `${t.label} · ${t.name}`;
+  const match = pop.querySelector("#rl-match");
+  // Without the per-payment references (words with digits), so the rule catches future ones too.
+  match.value = t.name.split(/\s+/).filter(w => !/\d/.test(w)).join(" ") || t.name;
+
+  let timer;
+  const preview = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const text = match.value.trim();
+      const out = pop.querySelector("#rl-preview");
+      if (!text) { out.textContent = ""; return; }
+      const r = await fetch(`/api/rules/preview?match=${encodeURIComponent(text)}`).then(r => r.json());
+      out.textContent = `Matches ${r.count} transaction${r.count === 1 ? "" : "s"}` + (r.examples.length ? `, e.g. ${r.examples.slice(0, 3).map(n => n.length > 32 ? n.slice(0, 32) + "…" : n).join(" · ")}` : "")
+        ;
+    }, 250);
+  };
+  match.addEventListener("input", preview);
+  const scope = () => pop.querySelector('input[name="rl-scope"]:checked').value;
+  pop.querySelectorAll('input[name="rl-scope"]').forEach(r => r.onchange = () => {
+    match.disabled = scope() !== "rule";
+    pop.querySelector("#rl-preview").textContent = "";
+    if (!match.disabled) { match.focus(); preview(); }
+  });
+
+  const r = button.getBoundingClientRect();
+  pop.style.display = "block";
+  pop.style.top = `${window.scrollY + r.bottom + 6}px`;
+  pop.style.left = `${Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 16)}px`;
+  pop.querySelector("#rl-cat").focus();
+
+  pop.querySelector("#rl-cancel").onclick = closeRelabel;
+  const save = async (url, body) => {
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) { pop.querySelector("#rl-error").textContent = (await res.json()).error_message; return; }
+    closeRelabel();
+    const y = window.scrollY;
+    await load();
+    window.scrollTo(0, y);
+  };
+  pop.querySelector("#rl-save").onclick = () => {
+    const category = pop.querySelector("#rl-cat").value;
+    return scope() === "rule" ? save("/api/rules", { match: match.value, category }) : save("/api/overrides", { id: t.id, category });
+  };
+  const clear = pop.querySelector("#rl-clear");
+  if (clear) clear.onclick = () => save("/api/overrides", { id: t.id, category: "" });
+}
+
+const FREQ_LABEL = { weekly: "week", biweekly: "2 weeks", monthly: "month", quarterly: "quarter", yearly: "year" };
+
+// What's left to spend this month: projected savings minus the savings target. It counts the
+// bills and pay already tracked, not spending that hasn't happened yet, so it's the room
+// for everything else. Negative means short of target even if nothing more is spent.
+function disposableBlock(p) {
+  const short = p.disposable < -0.5, goal = p.target > 0;
+  const why = short
+    ? `Short of ${goal ? `the ${money(p.target)} target` : "zero"} even spending nothing more`
+    : "After bills and pay still to come";
+  return `<div class="disposable ${short ? "short" : ""}">
+    <div class="label">Disposable left this month</div>
+    <div class="value">${short ? "−" + money(-p.disposable) : money(p.disposable)}</div>
+    <div class="why">${why}</div>
+  </div>`;
+}
+
+// "$3,039 in bills still due and $13,439 in pay still coming by Nov 30"
+function projectionText(bills, pay, horizon) {
+  const parts = [bills > 0 && `${money(bills)} bills due`, pay > 0 && `${money(pay)} pay coming`].filter(Boolean);
+  return `${parts.join(" · ")} by ${fmtDate(horizon)}`;
+}
+
+function recurringCard(d) {
+  const r = d.recurring;
+  if (!r.items.length && !r.suggestions.length) {
+    return `<section class="card"><div class="card-head"><h2>Recurring payments</h2><a href="/settings#recurring">Edit</a></div>
+      <p class="muted">Nothing tracked yet.</p></section>`;
+  }
+  // A variable bill's amount is an estimate, so show what it has actually cost recently.
+  const range = i => i.variable && i.recent_low != null && i.recent_high > i.recent_low
+    ? ` · ${money(i.recent_low, true)}\u2013${money(i.recent_high, true)}` : "";
+  const state = i => {
+    if (i.upcoming.length) {
+      const when = i.upcoming.map(fmtDate).join(", ");
+      return i.overdue ? `<b>${money(i.upcoming_total)}</b> · overdue since ${fmtDate(i.next_due)}` : `<b>${money(i.upcoming_total)}</b> due ${when}`;
+    }
+    if (i.stale) return `No payment since ${fmtDate(i.last_paid || i.next_due)}. Cancelled?`;
+    if (!i.next_due) return "Set a next due date in Settings";
+    return `${i.last_paid ? `Paid ${fmtDate(i.last_paid)} · ` : ""}next ${fmtDate(i.next_due)}`;
+  };
+  return `
+    <section class="card">
+      <div class="card-head"><h2>Recurring payments</h2><a href="/settings#recurring">Edit</a></div>
+      ${r.items.map(i => `
+        <div class="rec">
+          <div>${esc(i.name)}<div class="meta">${esc(i.person)} · every ${FREQ_LABEL[i.frequency]}${i.times_paid ? ` · paid ${i.times_paid}×` : ""}${i.category ? ` · <span class="pill">${esc(i.category_label)}</span>` : ""}</div></div>
+          <div class="amt">${i.paid_back ? `<div class="was">${i.variable ? "~" : ""}${money(i.amount, true)}</div>` : ""}${i.income ? "+" : ""}${i.variable && !i.paid_back ? "~" : ""}${money(i.paid_back ? i.net_amount : i.amount, true)}</div>
+          <div class="meta">${i.last_paid ? `Last ${fmtDate(i.last_paid)}${i.last_pending ? ` <span class="pill">pending</span>` : ""}` : "Not paid yet"}${range(i)}</div>
+          <div class="state">${state(i)}</div>
+          ${i.paid_back ? `<div class="rec-note">${money(i.paid_back.amount, true)}${i.paid_back.variable ? "ish" : ""} back each time from “${esc(i.paid_back.match)}” · ${i.paid_back.times} so far
+            <button class="folds" data-paidback-clear="${esc(i.name)}|${esc(i.person)}">Stop</button></div>` : ""}
+          ${i.paid_back_suggestion ? `<div class="rec-note">${money(i.paid_back_suggestion.amount, true)} came back ${i.paid_back_suggestion.times}× after this, from “${esc(i.paid_back_suggestion.name)}”.
+            <button class="folds" data-paidback="${esc(i.name)}|${esc(i.person)}">Subtract automatically</button></div>` : ""}
+        </div>`).join("")}
+      ${r.suggestions.length ? `
+        <h3 class="sub-head">Looks recurring</h3>
+        ${r.suggestions.map((sg, k) => `
+          <div class="rec sug">
+            <div>${esc(sg.name)}<div class="meta">${esc(sg.person)} · every ${FREQ_LABEL[sg.frequency]} · paid ${sg.times_paid}×</div></div>
+            <div class="amt">${sg.variable ? "~" : ""}${money(sg.amount, true)}</div>
+            <div class="meta">Next ~${fmtDate(sg.next_due)}${sg.variable ? " · amount varies" : ""}</div>
+            <div class="btns"><button data-suggest-track="${k}">Track</button><button data-suggest-dismiss="${k}">Dismiss</button></div>
+          </div>`).join("")}` : ""}
+    </section>`;
+}
+
+async function postJSON(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error((await res.json()).error_message);
+}
+
+async function reloadKeepingScroll() {
+  const y = window.scrollY;
+  await load();
+  window.scrollTo(0, y);
+}
+
+// "Count in another month" popover. Rent paid on the 1st and again on the 30th puts two months
+// of rent in one calendar month and none in the next; moving one of them keeps each month's
+// books straight without pretending the payment cleared on a different date.
+function openMove(button, t) {
+  const pop = document.getElementById("relabel");
+  const paid = t.date.slice(0, 7), now = t.counted_in || paid;
+  const shift = n => {
+    const d = new Date(paid + "-01T00:00");
+    d.setMonth(d.getMonth() + n);
+    return d.toLocaleDateString("en-CA").slice(0, 7);
+  };
+  pop.innerHTML = `
+    <h3>Count in another month</h3>
+    <div class="muted"></div>
+    <div class="preview">Counted in <b id="mv-now">${esc(fmtMonthName(now))}</b>.</div>
+    <div class="seg" id="mv-quick" style="margin-top:10px">
+      ${[-1, 0, 1].map(n => `<button data-month="${shift(n)}">${esc(fmtMonthName(shift(n), true))}${n ? "" : " (paid)"}</button>`).join("")}
+    </div>
+    <label>Or pick a month<input type="month" id="mv-month" value="${esc(now)}"></label>
+    <div class="error" id="mv-error"></div>
+    <div class="actions">${t.counted_in ? `<button id="mv-clear">Reset</button>` : ""}<button id="mv-cancel">Cancel</button><button class="primary" id="mv-save">Save</button></div>`;
+  pop.querySelector(".muted").textContent = t.label;
+  const input = pop.querySelector("#mv-month");
+  const sync = () => pop.querySelectorAll("#mv-quick button").forEach(b => b.classList.toggle("on", b.dataset.month === input.value));
+  input.oninput = sync;
+  sync();
+  pop.querySelectorAll("#mv-quick button").forEach(b => b.onclick = () => { input.value = b.dataset.month; sync(); });
+
+  const r = button.getBoundingClientRect();
+  pop.style.display = "block";
+  pop.style.top = `${window.scrollY + r.bottom + 6}px`;
+  pop.style.left = `${Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 16)}px`;
+  input.focus();
+
+  const save = async month => {
+    const res = await fetch("/api/counted_in", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: t.id, month }) });
+    if (!res.ok) { pop.querySelector("#mv-error").textContent = (await res.json()).error_message; return; }
+    closeRelabel();
+    await reloadKeepingScroll();
+  };
+  pop.querySelector("#mv-cancel").onclick = closeRelabel;
+  pop.querySelector("#mv-save").onclick = () => save(input.value === paid ? "" : input.value);
+  const clear = pop.querySelector("#mv-clear");
+  if (clear) clear.onclick = () => save("");
+}
+
+// Rename popover. Bank descriptions are written for a statement ("Sasha PAYMENT ID
+// BBT433922877 ZELLE PAYMENT TO"), so the list lets you call a payment what you call it.
+// Only the display changes -- rules and recurring matching still read the bank's text.
+function openRename(button, t) {
+  const pop = document.getElementById("relabel");
+  pop.innerHTML = `
+    <h3>Rename</h3>
+    <div class="muted"></div>
+    <label>Show it as<input id="rn-name" maxlength="120" autocomplete="off"></label>
+    <div class="error" id="rn-error"></div>
+    <div class="actions">${t.renamed === "custom" ? `<button id="rn-clear">Reset</button>` : ""}<button id="rn-cancel">Cancel</button><button class="primary" id="rn-save">Save</button></div>`;
+  pop.querySelector(".muted").textContent = t.name;
+  const input = pop.querySelector("#rn-name");
+  input.value = t.label;
+
+  const r = button.getBoundingClientRect();
+  pop.style.display = "block";
+  pop.style.top = `${window.scrollY + r.bottom + 6}px`;
+  pop.style.left = `${Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 16)}px`;
+  input.focus();
+  input.select();
+
+  const save = async name => {
+    const res = await fetch("/api/names", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: t.id, name }) });
+    if (!res.ok) { pop.querySelector("#rn-error").textContent = (await res.json()).error_message; return; }
+    closeRelabel();
+    await reloadKeepingScroll();
+  };
+  // Typing the bank's own text back, or clearing the box, means "no custom name".
+  const value = () => input.value.trim() === t.name || (t.renamed === "recurring" && input.value.trim() === t.label) ? "" : input.value;
+  pop.querySelector("#rn-cancel").onclick = closeRelabel;
+  pop.querySelector("#rn-save").onclick = () => save(value());
+  input.onkeydown = e => { if (e.key === "Enter") save(value()); };
+  const clear = pop.querySelector("#rn-clear");
+  if (clear) clear.onclick = () => save("");
+}
+
+// "Paid back?" popover: pick the spending this money back pays for, so it is subtracted
+// there instead of counting on its own. Candidates come from the last few months, not just
+// the window on screen, because a repayment often arrives after the month it belongs to.
+function openFold(button, t) {
+  const pop = document.getElementById("relabel");
+  const back = -t.amount;
+  const near = d => Math.abs(new Date(d) - new Date(t.date));
+  const all = (dash.offset_targets || []).filter(c => c.id !== t.id).sort((a, b) => near(a.date) - near(b.date));
+  pop.innerHTML = `
+    <h3>Paid back?</h3>
+    <div class="muted"></div>
+    <label>Subtract from<input id="fd-search" placeholder="Search" autocomplete="off"></label>
+    <div id="fd-list" class="fold-list"></div>
+    <div class="error" id="fd-error"></div>
+    <div class="actions"><button id="fd-cancel">Cancel</button></div>`;
+  pop.querySelector(".muted").textContent = `${fmtDateYear(t.date)} · ${t.label}`;
+  const search = pop.querySelector("#fd-search"), list = pop.querySelector("#fd-list");
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    const shown = all.filter(c => !q || (c.label + " " + c.name).toLowerCase().includes(q)).slice(0, 40);
+    list.innerHTML = shown.map(c => `
+      <button class="fold-pick" data-pick="${esc(c.id)}">
+        <span>${esc(c.label)}</span>
+        <span class="muted">${fmtDate(c.date)} · ${esc(c.person)} · ${money(c.amount, true)} → <b>${money(Math.max(0, c.amount - back), true)}</b>${c.amount - back < -0.005 ? " (and " + money(back - c.amount, true) + " left over)" : ""}</span>
+      </button>`).join("") || `<p class="muted">Nothing to pick.</p>`;
+  };
+  search.oninput = draw;
+  draw();
+
+  const r = button.getBoundingClientRect();
+  pop.style.display = "block";
+  pop.style.top = `${window.scrollY + r.bottom + 6}px`;
+  pop.style.left = `${Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 16)}px`;
+  search.focus();
+
+  pop.querySelector("#fd-cancel").onclick = closeRelabel;
+  list.onclick = async e => {
+    const pick = e.target.closest("[data-pick]");
+    if (!pick) return;
+    const res = await fetch("/api/offsets", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: t.id, target: pick.dataset.pick }) });
+    if (!res.ok) { pop.querySelector("#fd-error").textContent = (await res.json()).error_message; return; }
+    unfoldedRows.add(pick.dataset.pick);  // Show the result straight away, so nothing seems to vanish.
+    closeRelabel();
+    await reloadKeepingScroll();
+  };
+}
+
+// "Track as recurring" popover for a single transaction, e.g. rent paid once so far.
+async function openTrack(button, t) {
+  catalog = catalog || (await fetch("/api/budget").then(r => r.json())).categories;
+  const pop = document.getElementById("relabel");
+  pop.innerHTML = `
+    <h3>Track as recurring</h3>
+    <div class="muted"></div>
+    <label>Name<input id="tr-name"></label>
+    <label>Name contains<input id="tr-match"></label>
+    <label>Amount ($)<input id="tr-amount" type="number" min="0" step="any"></label>
+    <label class="check"><input id="tr-variable" type="checkbox"> Amount varies</label>
+    <label class="check"><input id="tr-income" type="checkbox"> Income</label>
+    <label>Category<select id="tr-cat"><option value="">Leave as-is (${esc(t.category)})</option>${categoryOptions(null)}</select></label>
+    <label>Who pays<select id="tr-person">${dash.people.map(p => `<option ${p.name === t.person ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+    <label>Repeats every<select id="tr-freq">${Object.entries(FREQ_LABEL).map(([f, l]) => `<option value="${f}" ${f === "monthly" ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <div class="error" id="tr-error"></div>
+    <div class="actions"><button id="tr-cancel">Cancel</button><button class="primary" id="tr-save">Track</button></div>`;
+  pop.querySelector(".muted").textContent = t.label === t.name ? t.name : `${t.label} · ${t.name}`;
+  pop.querySelector("#tr-name").value = t.renamed === "custom" ? t.label : t.name.split(/\s+/).filter(w => !/\d/.test(w)).slice(0, 3).join(" ") || t.name;
+  // Words with digits are dropped: a per-payment reference like "PAYMENT ID BBT433922877"
+  // would otherwise pin the match to this one transaction and never match next month's.
+  pop.querySelector("#tr-match").value = t.name.split(/\s+/).filter(w => !/\d/.test(w)).join(" ") || t.name;
+  pop.querySelector("#tr-amount").value = Math.abs(t.amount);
+  pop.querySelector("#tr-income").checked = t.kind === "income";
+  const r = button.getBoundingClientRect();
+  pop.style.display = "block";
+  pop.style.top = `${window.scrollY + r.bottom + 6}px`;
+  pop.style.left = `${Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 16)}px`;
+  pop.querySelector("#tr-name").focus();
+  pop.querySelector("#tr-cancel").onclick = closeRelabel;
+  pop.querySelector("#tr-save").onclick = async () => {
+    try {
+      await postJSON("/api/recurring", { name: pop.querySelector("#tr-name").value, match: pop.querySelector("#tr-match").value,
+        amount: pop.querySelector("#tr-amount").value, frequency: pop.querySelector("#tr-freq").value, person: pop.querySelector("#tr-person").value,
+        variable: pop.querySelector("#tr-variable").checked, income: pop.querySelector("#tr-income").checked,
+        category: pop.querySelector("#tr-cat").value });
+    } catch (e) { pop.querySelector("#tr-error").textContent = e.message; return; }
+    closeRelabel();
+    await reloadKeepingScroll();
+  };
+}
+
+// One big bar per goal: this period's contributions vs. its monthly amounts, filled nearest deadline first.
+function goalBars(d) {
+  const goals = d.goals.filter(g => g.period_amount > 0.005);
+  if (!goals.length) return "";
+  const funded = goals.reduce((sum, g) => sum + g.period_funded, 0);
+  const extra = d.savings.saved - funded;
+  const unit = d.window.is_month ? "this month" : "this period";
+  return `
+    <div class="goalbars">
+      ${goals.map(g => {
+        const hit = g.period_funded >= g.period_amount - 0.005;
+        return `
+          <div class="goalbar ${hit ? "hit" : ""}">
+            <div class="meter-head"><strong>${esc(g.name)}</strong>
+              <span class="sub">${hit ? `✓ Hit · ${money(g.period_amount)} ${unit}` : `${money(g.period_funded)} of ${money(g.period_amount)} ${unit} · ${money(g.period_amount - g.period_funded)} to go`}</span></div>
+            <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${g.period_amount}" aria-valuenow="${g.period_funded}" aria-label="${esc(g.name)} ${unit}">
+              <div class="fill ${hit ? "good" : ""}" style="width:${pct(g.period_funded, g.period_amount)}%"></div>
+            </div>
+          </div>`;
+      }).join("")}
+      ${extra > 0.5 ? `<div class="meter-foot"><span>Extra beyond your goals ${unit}</span><span class="status">${money(extra)} surplus</span></div>` : ""}
+    </div>`;
+}
+
+function closeRelabel() {
+  document.getElementById("relabel").style.display = "none";
+}
+
+function render(d) {
+  dash = d;
+  const main = document.getElementById("main");
+  document.getElementById("synced").textContent = ago(d.synced_at);
+
+  if (!d.has_items) {
+    main.innerHTML = `<div class="card empty"><h2>No accounts connected yet</h2><p class="sub"><a href="/connect">Connect your accounts</a></p></div>`;
+    return;
+  }
+
+  const s = d.savings, w = d.window;
+  const met = s.saved >= s.target;
+  const status = s.target <= 0 ? "No goals for this period" : savingsStatus(s.saved, s.target, w.past);
+  const period = w.is_month ? `in ${w.label}` : w.label;
+  const maxCat = Math.max(...d.categories.map(c => c.amount), 1);
+
+  main.innerHTML = `
+    ${d.warnings.map(w => `<div class="warn">⚠ ${esc(w)} <a href="/connect">Fix on Connect page</a></div>`).join("")}
+
+    <section class="card">
+      <div class="hero-label">Saved together ${period}</div>
+      <div class="hero">${money(s.saved)} <small>of ${money(s.target)} target</small></div>
+      <div class="meter-foot">
+        <span>Earned ${money(s.income)} − spent ${money(s.spending)}</span>
+        <span class="status">${status}</span>
+      </div>
+      ${goalBars(d)}
+      ${s.upcoming > 0 || s.income_due > 0 ? `<div class="projected"><span>${projectionText(s.upcoming, s.income_due, d.recurring.horizon)}</span>
+        <span><b>${money(s.projected)}</b> projected${s.target > 0 ? ` · ${s.projected >= s.target ? "✓ still on track" : `${money(s.target - s.projected)} short of target`}` : ""}</span></div>` : ""}
+    </section>
+
+    <section class="tiles">
+      ${d.people.map(p => `
+        <div class="tile">
+          <div class="who">${esc(p.name)}</div>
+          ${disposableBlock(p)}
+          <div class="row"><span>Earned</span><b>${money(p.income)}</b></div>
+          <div class="row"><span>Spent</span><b>${money(p.spending)}</b></div>
+          <div class="row"><span>Saved</span><b>${money(p.saved)}</b></div>
+          ${p.upcoming > 0 ? `<div class="row"><span>Bills still due</span><b>−${money(p.upcoming)}</b></div>` : ""}
+          ${p.income_due > 0 ? `<div class="row"><span>Pay still coming</span><b>+${money(p.income_due)}</b></div>` : ""}
+          ${p.upcoming > 0 || p.income_due > 0 ? `<div class="row"><span>Projected</span><b>${money(p.projected)}</b></div>` : ""}
+          ${p.target > 0 ? `
+            <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${p.target}" aria-valuenow="${p.saved}" aria-label="${esc(p.name)} saved">
+              <div class="fill ${p.saved >= p.target ? "good" : ""}" style="width:${pct(p.saved, p.target)}%"></div>
+            </div>
+            <div class="meter-foot"><span>Target ${money(p.target)}</span><span class="status">${savingsStatus(p.saved, p.target, w.past)}</span></div>` : ""}
+          <div class="share">${Math.round(p.share * 100)}% of each goal${d.manual_split ? "" : ` · ${d.share_days}-day income share`}</div>
+        </div>`).join("")}
+    </section>
+
+    <div class="grid2">
+      <section class="card">
+        <div class="card-head"><h2>Spending buckets</h2><a href="/settings#buckets">Edit</a></div>
+        ${d.buckets.length ? d.buckets.map(bucketMeter).join("") : `<p class="muted"><a href="/settings#buckets">Add a bucket</a></p>`}
+        ${d.buckets.length && d.no_detail_spending > 0 ? `<p class="muted">ⓘ ${money(d.no_detail_spending)} card spending without detail</p>` : ""}
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Savings goals${w.as_of < d.today ? ` <span class="muted">as of ${fmtDateYear(w.as_of)}</span>` : ""}</h2><a href="/settings#goals">Edit</a></div>
+        ${d.goals.length ? d.goals.map(goalMeter).join("") : `<p class="muted"><a href="/settings#goals">Add a goal</a></p>`}
+        ${d.goals.length ? `<div class="projected"><span>Surplus</span>
+          <span>${d.people.map(p => `${esc(p.name)} <b>${s.surplus[p.name] < 0 ? "−" + money(-s.surplus[p.name]) : money(s.surplus[p.name])}</b>`).join(" · ")}</span></div>
+` : ""}
+        <p class="muted">${money(s.saved_total)} saved together since ${fmtDateYear(d.track_start)}.</p>
+      </section>
+    </div>
+
+    ${recurringCard(d)}
+
+    <div class="filters">
+      <h2>Spending</h2>
+      <div class="seg" id="ranges">
+        <button data-range="this_month">This month</button>
+        <button data-range="last_month">Last month</button>
+        <button data-range="last_3">Last 3 months</button>
+        <button data-range="last_6">Last 6 months</button>
+        <button data-range="this_year">This year</button>
+        <button data-range="since_start">Since start</button>
+        <button data-range="custom">Custom</button>
+      </div>
+      <div class="seg" id="whofilter" aria-label="Filter spending by person">
+        <button data-person="">Both</button>
+        ${d.people.map(p => `<button data-person="${esc(p.name)}">${esc(p.name)}</button>`).join("")}
+      </div>
+      <div class="custom" id="custom">
+        <input type="date" id="cstart" aria-label="Start date"> to <input type="date" id="cend" aria-label="End date">
+        <button id="capply">Apply</button>
+      </div>
+    </div>
+    ${d.notes.map(n => `<div class="note">ⓘ ${esc(n)}</div>`).join("")}
+
+    <section class="card">
+        <h2>Spending by category <span class="muted">${esc(d.view.label)}</span></h2>
+        ${d.categories.length ? `<table><tbody>${d.categories.map(c => `
+          <tr class="clickable" data-filter="${esc(c.code)}">
+            <td style="width:40%">${esc(c.name)}${c.no_detail ? " ⓘ" : ""}</td>
+            <td>${c.amount > 0 ? `<div class="bar" style="width:${c.amount / maxCat * 100}%"></div>` : `<span class="muted">money back</span>`}</td>
+            <td class="num ${c.amount < 0 ? "in" : ""}">${c.amount < 0 ? "−" + money(-c.amount) : money(c.amount)}</td>
+          </tr>`).join("")}
+          <tr class="total"><td>Total spent</td><td></td><td class="num">${money(d.categories.reduce((sum, c) => sum + c.amount, 0))}</td></tr>
+          </tbody></table>` : `<p class="muted">No spending in this period.</p>`}
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Transactions <span class="muted">${esc(d.view.label)}</span></h2>
+        <select id="catfilter" aria-label="Filter by category"></select>
+      </div>
+      <p class="muted" id="txnsummary"></p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Date</th><th>Who</th><th>Description</th><th>Category</th><th>Counted as</th><th class="num">Amount</th></tr></thead>
+          <tbody id="txns"></tbody>
+        </table>
+      </div>
+    </section>`;
+  renderTransactions();
+}
+
+// Updates parts of the URL hash (range, dates, person) and keeps the rest.
+function setHash(changes) {
+  const params = new URLSearchParams(location.hash.slice(1));
+  for (const [k, v] of Object.entries(changes)) v == null ? params.delete(k) : params.set(k, v);
+  location.hash = params.toString();
+}
+
+function currentQuery() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const person = params.get("person") || "";
+  const who = person ? `&person=${encodeURIComponent(person)}` : "";
+  if (params.get("start") && params.get("end")) return { range: "custom", person, query: `start=${params.get("start")}&end=${params.get("end")}${who}` };
+  const range = params.get("range") || "this_month";
+  return { range, person, query: `range=${range}${who}` };
+}
+
+function syncControls(range, w) {
+  if (!document.getElementById("ranges")) return;  // Not rendered yet.
+  document.querySelectorAll("#ranges button").forEach(b => b.classList.toggle("on", b.dataset.range === range));
+  document.getElementById("custom").classList.toggle("show", range === "custom");
+  if (w) {
+    document.getElementById("cstart").value = w.start;
+    document.getElementById("cend").value = w.end;
+  }
+}
+
+function syncWho(person) {
+  document.querySelectorAll("#whofilter button").forEach(b => b.classList.toggle("on", b.dataset.person === person));
+}
+
+async function load() {
+  const { range, person, query } = currentQuery();
+  syncControls(range);
+  const [config, res] = await Promise.all([fetch("/api/config").then(r => r.json()), fetch(`/api/dashboard?${query}`)]);
+  const d = await res.json();
+  if (!res.ok) throw new Error(d.error_message);
+  Object.assign(document.getElementById("env"), { textContent: config.env }).dataset.env = config.env;
+  render(d);
+  syncControls(range, d.view);
+  syncWho(person);
+  return d;
+}
+
+async function refresh() {
+  const btn = document.getElementById("refresh");
+  btn.disabled = true;
+  btn.textContent = "Syncing…";
+  try {
+    await fetch("/api/refresh", { method: "POST" });
+    await load();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Refresh";
+  }
+}
+
+document.getElementById("main").addEventListener("click", e => {
+  const track = e.target.closest("[data-track]");
+  if (track) { openTrack(track, dash.transactions[track.dataset.track]); return; }
+  const sTrack = e.target.closest("[data-suggest-track]"), sDismiss = e.target.closest("[data-suggest-dismiss]");
+  if (sTrack || sDismiss) {
+    const sg = dash.recurring.suggestions[(sTrack || sDismiss).dataset[sTrack ? "suggestTrack" : "suggestDismiss"]];
+    const done = sTrack
+      ? postJSON("/api/recurring", { name: sg.name, match: sg.match, amount: sg.amount, frequency: sg.frequency, person: sg.person,
+          variable: sg.variable, income: sg.income })
+      : postJSON("/api/recurring/dismiss", { key: sg.key });
+    done.then(reloadKeepingScroll).catch(err => alert(err.message));
+    return;
+  }
+  const pb = e.target.closest("[data-paidback]"), pbClear = e.target.closest("[data-paidback-clear]");
+  if (pb || pbClear) {
+    const [name, person] = (pb || pbClear).dataset[pb ? "paidback" : "paidbackClear"].split("|");
+    const item = dash.recurring.items.find(i => i.name === name && i.person === person);
+    const sg = pb && item.paid_back_suggestion;
+    postJSON("/api/recurring/paid_back", { item: name, person,
+      paid_back: sg ? { match: sg.match, amount: sg.amount, person: sg.person, variable: sg.variable } : null })
+      .then(reloadKeepingScroll).catch(err => alert(err.message));
+    return;
+  }
+  const move = e.target.closest("[data-move]");
+  if (move) { openMove(move, dash.transactions[move.dataset.move]); return; }
+  const relabel = e.target.closest("[data-relabel]");
+  if (relabel) { openRelabel(relabel, dash.transactions[relabel.dataset.relabel]); return; }
+  const rename = e.target.closest("[data-rename]");
+  if (rename) { openRename(rename, dash.transactions[rename.dataset.rename]); return; }
+  const fold = e.target.closest("[data-fold]");
+  if (fold) { openFold(fold, dash.transactions[fold.dataset.fold]); return; }
+  const expand = e.target.closest("[data-expand]");
+  if (expand) {
+    const id = expand.dataset.expand;
+    unfoldedRows.has(id) ? unfoldedRows.delete(id) : unfoldedRows.add(id);
+    renderTransactions();
+    return;
+  }
+  const unfold = e.target.closest("[data-unfold]");
+  if (unfold) {
+    postJSON("/api/offsets", { id: unfold.dataset.unfold, target: unfold.dataset.auto ? "none" : "" }).then(reloadKeepingScroll).catch(err => alert(err.message));
+    return;
+  }
+  if (e.target.id === "showsettled") { showSettled = !showSettled; renderTransactions(); return; }
+  const row = e.target.closest("[data-filter]");
+  if (row) {
+    catFilter = row.dataset.filter;
+    renderTransactions();
+    document.getElementById("catfilter").closest(".card").scrollIntoView({ behavior: "smooth" });
+  }
+});
+document.getElementById("main").addEventListener("change", e => {
+  if (e.target.id === "catfilter") { catFilter = e.target.value; renderTransactions(); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeRelabel(); });
+document.addEventListener("click", e => {
+  if (!e.target.closest("#relabel") && !e.target.closest("[data-relabel]") && !e.target.closest("[data-track]")
+      && !e.target.closest("[data-move]") && !e.target.closest("[data-fold]")
+      && !e.target.closest("[data-rename]")) closeRelabel();
+});
+
+const showError = e => document.getElementById("main").innerHTML = `<div class="warn">Failed to load: ${esc(e.message)}</div>`;
+
+document.getElementById("refresh").onclick = refresh;
+// The range picker is re-rendered with the page, so its clicks are handled by delegation.
+document.getElementById("main").addEventListener("click", e => {
+  const range = e.target.closest("#ranges [data-range]");
+  if (range) {
+    if (range.dataset.range === "custom") syncControls("custom");
+    else setHash({ range: range.dataset.range, start: null, end: null });
+  } else if (e.target.id === "capply") {
+    const start = document.getElementById("cstart").value, end = document.getElementById("cend").value;
+    if (start && end) setHash({ start, end, range: null });
+  } else if (e.target.closest("#whofilter [data-person]")) {
+    setHash({ person: e.target.closest("[data-person]").dataset.person || null });
+  }
+});
+window.addEventListener("hashchange", () => reloadKeepingScroll().catch(showError));
+load().then(d => { if (d.stale) refresh(); }).catch(showError);
+</script>
+</body>
+</html>

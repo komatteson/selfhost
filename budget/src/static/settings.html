@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budget · Settings</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f9f9f7; --surface: #fcfcfb; --border: rgba(11,11,11,0.10);
+      --text: #0b0b0b; --text-2: #52514e; --muted: #898781; --grid: #e1e0d9;
+      --accent: #2a78d6; --track: #cde2fb; --critical: #d03b3b; --good: #0ca30c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --page: #0d0d0d; --surface: #1a1a19; --border: rgba(255,255,255,0.10);
+        --text: #ffffff; --text-2: #c3c2b7; --muted: #898781; --grid: #2c2c2a;
+        --accent: #3987e5; --track: #184f95; --critical: #e66767;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--page); color: var(--text); }
+    header { display: flex; align-items: center; gap: 16px; padding: 16px 32px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+    header h1 { font-size: 20px; margin: 0; }
+    nav { display: flex; gap: 4px; flex: 1; }
+    nav a { color: var(--text-2); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+    nav a.active { background: var(--page); color: var(--text); font-weight: 600; }
+    main { max-width: 1000px; margin: 0 auto; padding: 24px 32px 120px; display: grid; gap: 24px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+    h2 { font-size: 16px; margin: 0 0 4px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+    button.primary { background: var(--accent); color: #fff; }
+    button.icon { border: 0; color: var(--muted); padding: 4px 8px; font-size: 18px; line-height: 1; }
+    button.icon:hover { color: var(--critical); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    input, select { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); min-width: 0; }
+    label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+    .row { display: grid; gap: 10px; align-items: end; padding: 14px 0; border-bottom: 1px solid var(--grid); }
+    .row:last-of-type { border-bottom: 0; }
+    .bucket { grid-template-columns: 2fr 1fr repeat(var(--people), 1fr) auto; }
+    .goal { grid-template-columns: 2fr 1fr 1fr auto; }
+    .rule { grid-template-columns: 2fr 2fr auto; }
+    .recurring { grid-template-columns: 1.3fr 1.3fr 0.7fr 1.2fr 0.9fr 0.9fr 1fr auto auto auto; }
+    .row label.check { display: flex; align-items: center; gap: 6px; padding-bottom: 7px; white-space: nowrap; }
+    .row label.check input { width: auto; }
+    .row button.link { grid-column: 1 / -1; justify-self: start; border: 0; padding: 2px 0; font-size: 12px; color: var(--muted); }
+    .row button.link:hover { color: var(--accent); }
+    .sub-row { grid-column: 1 / -1; display: grid; grid-template-columns: 1.4fr 0.7fr 2.4fr; gap: 10px; align-items: end; margin-top: 4px; }
+    .sub-row .hint { font-size: 12px; color: var(--muted); padding-bottom: 7px; }
+    @media (max-width: 900px) { .sub-row { grid-template-columns: 1fr; } }
+    .cats { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--track); }
+    .chip button { border: 0; padding: 0 6px; color: var(--text-2); font-size: 15px; }
+    .add { margin-top: 12px; }
+    .empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
+    .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 12px 32px; display: flex; justify-content: center; gap: 12px; align-items: center; }
+    .savebar .msg { font-size: 14px; color: var(--text-2); max-width: 640px; }
+    .savebar .msg.error { color: var(--critical); }
+  </style>
+  <link rel="stylesheet" href="/static/mobile.css">
+</head>
+<body>
+  <header>
+    <h1>Budget</h1>
+    <nav><a href="/">Budget</a><a href="/analytics">Analytics</a><a href="/balances">Balances</a><a href="/settings" class="active">Settings</a><a href="/connect">Connect accounts</a></nav>
+  </header>
+  <main id="main"><p class="muted">Loading…</p></main>
+  <div class="savebar">
+    <span id="msg" class="msg">All changes saved.</span>
+    <button id="discard" disabled>Discard</button>
+    <button id="save" class="primary" disabled>Save changes</button>
+  </div>
+
+<script>
+let state, saved, catalog, people, labels = {};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function buildLabels() {
+  labels = {};
+  catalog.special.forEach(c => labels[c.code] = c.label);
+  catalog.groups.forEach(g => {
+    labels[g.code] = `${g.label} (all)`;
+    g.categories.forEach(c => labels[c.code] = `${g.label}: ${c.label}`);
+  });
+}
+const labelFor = code => labels[code] || code;
+
+// Category picker: broad categories ("all"), then their specific ones. Rules can also pick Income / Ignore.
+function categoryOptions(selected, { special = false, placeholder = "" } = {}) {
+  const opt = (code, text) => `<option value="${esc(code)}" ${code === selected ? "selected" : ""}>${esc(text)}</option>`;
+  return (placeholder ? `<option value="">${esc(placeholder)}</option>` : "")
+    + (special ? `<optgroup label="Special">${catalog.special.map(c => opt(c.code, c.label)).join("")}</optgroup>` : "")
+    + catalog.groups.map(g => `<optgroup label="${esc(g.label)}">${opt(g.code, `All ${g.label.toLowerCase()}`)}${g.categories.map(c => opt(c.code, c.label)).join("")}</optgroup>`).join("")
+    + (selected && !labels[selected] ? opt(selected, selected) : "");
+}
+
+function render() {
+  const main = document.getElementById("main");
+
+  main.innerHTML = `
+    <section class="card" id="general">
+      <h2>Tracking start</h2>
+      <div class="row" style="grid-template-columns: 220px"><label>Start date<input type="date" data-field="start" value="${esc(state.start)}"></label></div>
+    </section>
+
+    <section class="card" id="buckets">
+      <h2>Spending buckets</h2>
+      ${state.buckets.length ? "" : `<div class="empty">None yet.</div>`}
+      ${state.buckets.map((b, i) => `
+        <div class="row bucket" style="--people:${people.length}">
+          <label>Name<input data-list="buckets" data-i="${i}" data-field="name" value="${esc(b.name)}" placeholder="Entertainment"></label>
+          <label>Period<select data-list="buckets" data-i="${i}" data-field="period">
+            <option value="monthly" ${b.period !== "weekly" ? "selected" : ""}>Monthly</option>
+            <option value="weekly" ${b.period === "weekly" ? "selected" : ""}>Weekly</option></select></label>
+          ${people.map(p => `<label>${esc(p)}'s limit ($)<input type="number" min="0" step="any" data-list="buckets" data-i="${i}" data-field="limits" data-person="${esc(p)}" value="${b.limits[p] ? esc(b.limits[p]) : ""}" placeholder="—"></label>`).join("")}
+          <button class="icon" title="Remove bucket" aria-label="Remove bucket ${esc(b.name)}" data-remove="buckets" data-i="${i}">×</button>
+          <div class="cats">
+            ${(b.categories || []).map((c, j) => `<span class="chip">${esc(labelFor(c))}<button title="Remove" aria-label="Remove ${esc(labelFor(c))}" data-uncat="${i}" data-j="${j}">×</button></span>`).join("")}
+            <select data-addcat="${i}" aria-label="Add category">${categoryOptions("", { placeholder: "+ Add category…" })}</select>
+          </div>
+        </div>`).join("")}
+      <button class="add" data-add="buckets">+ Add bucket</button>
+    </section>
+
+    <section class="card" id="goals">
+      <h2>Savings goals</h2>
+      <div class="row" style="align-items:end">
+        <label>Who pays for each goal
+          <select data-field="splitMode">
+            <option value="income" ${state.split ? "" : "selected"}>Split by income (last 90 days)</option>
+            <option value="manual" ${state.split ? "selected" : ""}>Choose the split</option>
+          </select></label>
+        ${state.split ? people.map(p => `<label>${esc(p)}'s share (%)<input type="number" min="0" max="100" step="any" data-field="split" data-person="${esc(p)}" value="${esc(state.split[p] ?? 0)}"></label>`).join("")
+          + `<span class="muted" id="split-total">${Object.values(state.split).reduce((a, b) => a + Number(b || 0), 0)}% total</span>` : ""}
+      </div>
+      ${state.goals.length ? "" : `<div class="empty">None yet.</div>`}
+      ${state.goals.map((g, i) => `
+        <div class="row goal">
+          <label>Name<input data-list="goals" data-i="${i}" data-field="name" value="${esc(g.name)}" placeholder="Vacation"></label>
+          <label>Target ($)<input type="number" min="0" step="any" data-list="goals" data-i="${i}" data-field="target" value="${esc(g.target)}"></label>
+          <label>By<input type="date" data-list="goals" data-i="${i}" data-field="by" value="${esc(g.by)}"></label>
+          <button class="icon" title="Remove goal" aria-label="Remove goal ${esc(g.name)}" data-remove="goals" data-i="${i}">×</button>
+        </div>`).join("")}
+      <button class="add" data-add="goals">+ Add goal</button>
+    </section>
+
+    <section class="card" id="rules">
+      <h2>Category rules</h2>
+      <div class="muted">First match wins.</div>
+      ${state.rules.length ? "" : `<div class="empty">None yet.</div>`}
+      ${state.rules.map((r, i) => `
+        <div class="row rule">
+          <label>Name contains<input data-list="rules" data-i="${i}" data-field="match" value="${esc(r.match)}"></label>
+          <label>Category<select data-list="rules" data-i="${i}" data-field="category">${categoryOptions(r.category, { special: true })}</select></label>
+          <button class="icon" title="Remove rule" aria-label="Remove rule ${esc(r.match)}" data-remove="rules" data-i="${i}">×</button>
+        </div>`).join("")}
+      <button class="add" data-add="rules">+ Add rule</button>
+    </section>
+
+    <section class="card" id="recurring">
+      <h2>Recurring payments</h2>
+      ${state.recurring.length ? "" : `<div class="empty">None yet.</div>`}
+      ${state.recurring.map((r, i) => `
+        <div class="row recurring">
+          <label>Name<input data-list="recurring" data-i="${i}" data-field="name" value="${esc(r.name)}" placeholder="Rent"></label>
+          <label>Name contains<input data-list="recurring" data-i="${i}" data-field="match" value="${esc(r.match)}" placeholder="Callaway"></label>
+          <label>Amount ($)<input type="number" min="0" step="any" data-list="recurring" data-i="${i}" data-field="amount" value="${esc(r.amount)}"></label>
+          <label>Category
+            <select data-list="recurring" data-i="${i}" data-field="category">${categoryOptions(r.category || "", { special: true, placeholder: "Leave as-is" })}</select></label>
+          <label>Every<select data-list="recurring" data-i="${i}" data-field="frequency">
+            ${["weekly", "biweekly", "monthly", "quarterly", "yearly"].map(f => `<option value="${f}" ${(r.frequency || "monthly") === f ? "selected" : ""}>${f === "biweekly" ? "2 weeks" : f.replace("ly", "")}</option>`).join("")}</select></label>
+          <label>Who pays<select data-list="recurring" data-i="${i}" data-field="person">
+            ${r.person ? "" : `<option value="" selected>Choose…</option>`}${people.map(p => `<option ${p === r.person ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+          <label>Next due<input type="date" data-list="recurring" data-i="${i}" data-field="next" value="${esc(r.next || "")}"></label>
+          <label class="check" title="Amount changes each time">
+            <input type="checkbox" data-list="recurring" data-i="${i}" data-field="variable" ${r.variable ? "checked" : ""}>Varies</label>
+          <label class="check" title="Money coming in">
+            <input type="checkbox" data-list="recurring" data-i="${i}" data-field="income" ${r.income ? "checked" : ""}>Income</label>
+          <button class="icon" title="Stop tracking" aria-label="Stop tracking ${esc(r.name)}" data-remove="recurring" data-i="${i}">×</button>
+          ${r.paid_back || showPaidBack.has(i) ? `
+          <div class="sub-row">
+            <label>Paid back by (name contains)<input data-list="recurring" data-i="${i}" data-field="pb_match" value="${esc((r.paid_back || {}).match || "")}" placeholder="e.g. Venmo"></label>
+            <label>Amount back ($)<input type="number" min="0" step="any" data-list="recurring" data-i="${i}" data-field="pb_amount" value="${esc((r.paid_back || {}).amount ?? "")}"></label>
+          </div>` : `<button class="link" data-paidback="${i}">+ Partly paid back</button>`}
+        </div>`).join("")}
+      <button class="add" data-add="recurring">+ Add recurring payment</button>
+    </section>`;
+}
+
+// Recurring rows whose "paid back" fields are showing although nothing is saved in them yet.
+const showPaidBack = new Set();
+
+function setDirty() {
+  const dirty = JSON.stringify(state) !== JSON.stringify(saved);
+  document.getElementById("save").disabled = !dirty;
+  document.getElementById("discard").disabled = !dirty;
+  const msg = document.getElementById("msg");
+  msg.className = "msg";
+  msg.textContent = dirty ? "You have unsaved changes." : "All changes saved.";
+}
+
+const NEW = {
+  buckets: () => ({ name: "", period: "monthly", categories: [], limits: Object.fromEntries(people.map(p => [p, 0])) }),
+  goals: () => ({ name: "", target: "", by: "" }),
+  rules: () => ({ match: "", category: "" }),
+  recurring: () => ({ name: "", match: "", amount: "", category: "", frequency: "monthly", person: people[0], variable: false, income: false }),
+};
+
+document.getElementById("main").addEventListener("input", e => {
+  const el = e.target, { list, i, field } = el.dataset;
+  if (el.dataset.addcat != null) return;
+  if (!field) return;
+  if (field === "splitMode") {
+    state.split = el.value === "manual" ? Object.fromEntries(people.map((p, n) => [p, Math.round(100 / people.length)])) : null;
+    render(); setDirty(); return;
+  }
+  if (field === "split") {
+    state.split[el.dataset.person] = el.value === "" ? 0 : Number(el.value);
+    document.getElementById("split-total").textContent = `${Object.values(state.split).reduce((a, b) => a + b, 0)}% total`;
+    setDirty(); return;
+  }
+  if (field === "limits") {
+    state.buckets[i].limits[el.dataset.person] = el.value === "" ? 0 : Number(el.value);
+  } else if (field === "pb_match" || field === "pb_amount") {
+    // A recurring payment that is partly paid back every time: kept as a nested block,
+    // and dropped entirely once the text is cleared, since the amount alone means nothing.
+    const item = state[list][i];
+    const spec = item.paid_back || (item.paid_back = { match: "", amount: "" });
+    spec[field === "pb_match" ? "match" : "amount"] = el.value;
+    if (!String(spec.match).trim()) delete item.paid_back;
+  } else if (field === "variable" || field === "income") {
+    state[list][i][field] = el.checked;
+  } else if (list) {
+    state[list][i][field] = el.value;
+    if (!el.value && field === "next") delete state[list][i][field];
+  } else {
+    state[field] = el.value;
+  }
+  setDirty();
+});
+
+document.getElementById("main").addEventListener("change", e => {
+  const el = e.target;
+  if (el.dataset.addcat == null || !el.value) return;
+  const cats = state.buckets[el.dataset.addcat].categories;
+  if (!cats.includes(el.value)) cats.push(el.value);
+  render(); setDirty();
+});
+
+document.getElementById("main").addEventListener("click", e => {
+  const el = e.target.closest("button");
+  if (!el) return;
+  if (el.dataset.add) {
+    state[el.dataset.add].push(NEW[el.dataset.add]());
+    render(); setDirty();
+    const rows = document.querySelectorAll(`#${el.dataset.add} .row`);
+    rows[rows.length - 1]?.querySelector("input")?.focus();
+  } else if (el.dataset.remove) {
+    state[el.dataset.remove].splice(Number(el.dataset.i), 1);
+    showPaidBack.clear();  // Indices shift when a row goes, so don't reveal the wrong one.
+    render(); setDirty();
+  } else if (el.dataset.paidback != null) {
+    showPaidBack.add(Number(el.dataset.paidback));
+    render();
+    document.querySelectorAll("#recurring .sub-row input")[0]?.focus();
+  } else if (el.dataset.uncat != null) {
+    state.buckets[el.dataset.uncat].categories.splice(Number(el.dataset.j), 1);
+    render(); setDirty();
+  }
+});
+
+document.getElementById("discard").onclick = () => { state = structuredClone(saved); render(); setDirty(); };
+
+document.getElementById("save").onclick = async () => {
+  const btn = document.getElementById("save"), msg = document.getElementById("msg");
+  btn.disabled = true;
+  const res = await fetch("/api/budget", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state) });
+  const data = await res.json();
+  if (!res.ok) {
+    msg.className = "msg error";
+    msg.textContent = data.error_message;
+    btn.disabled = false;
+    return;
+  }
+  await load();
+  msg.textContent = "Saved.";
+};
+
+window.addEventListener("beforeunload", e => {
+  if (JSON.stringify(state) !== JSON.stringify(saved)) e.preventDefault();
+});
+
+async function load() {
+  const data = await fetch("/api/budget").then(r => r.json());
+  catalog = data.categories;
+  people = data.people;
+  buildLabels();
+  saved = { start: data.start, buckets: data.buckets, goals: data.goals, split: data.split, rules: data.rules, recurring: data.recurring };
+  state = structuredClone(saved);
+  render();
+  setDirty();
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+}
+
+load().catch(e => document.getElementById("main").innerHTML = `<div class="card">Failed to load: ${esc(e.message)}</div>`);
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Your budget rules. Edit this file (or use the Settings page) and refresh the dashboard; no restart needed.
+# ./setup.sh copied this from budget.example.yaml. Your copy, budget.yaml, is never committed.
+
+# Income minus spending from this date onward counts toward your savings goals.
+start: 2026-01-01
+
+# Fix miscategorized transactions. `match` is case-insensitive text in the
+# transaction name; `category` is any Plaid category, INCOME, or IGNORE.
+rules: []
+buckets: []
+goals: []
+recurring: []

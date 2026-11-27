@@ -1,0 +1,104 @@
+# okm_tv — household streaming stack
+#   Jellyfin   :80/:8096  front door: profile picker, watch; sidebar links to Seerr
+#   Seerr      :5055      browse everything, click Request, see download progress
+#   Radarr/Sonarr     find + grab + rename movies / shows
+#   Prowlarr          manages torrent indexers for Radarr/Sonarr
+#   qBittorrent       does the downloading
+#   Pi-hole    :53 DNS, :8081 admin  ad blocking + the tv.home name
+name: okm_tv
+
+x-common: &common
+  restart: unless-stopped
+  environment: &env
+    PUID: ${PUID}
+    PGID: ${PGID}
+    TZ: ${TZ}
+
+services:
+  jellyfin:
+    <<: *common
+    image: jellyfin/jellyfin:latest
+    user: "${PUID}:${PGID}"
+    ports: ["80:8096", "8096:8096"]
+    volumes:
+      - ${CONFIG_DIR}/jellyfin:/config
+      - ${CONFIG_DIR}/jellyfin-cache:/cache
+      - ${CONFIG_DIR}/jellyfin-web.json:/jellyfin/jellyfin-web/config.json:ro
+      - ${DATA_DIR}/media:/data/media
+
+  seerr:
+    <<: *common
+    image: ghcr.io/seerr-team/seerr:latest
+    networks: [default, selfhost]   # selfhost: reach ntfy for phone notifications
+    init: true
+    user: "${PUID}:${PGID}"
+    ports: ["5055:5055"]
+    volumes:
+      - ${CONFIG_DIR}/seerr:/app/config
+
+  radarr:
+    <<: *common
+    image: lscr.io/linuxserver/radarr:latest
+    networks: [default, selfhost]   # selfhost: reach ntfy for phone notifications
+    ports: ["127.0.0.1:7878:7878"]
+    volumes:
+      - ${CONFIG_DIR}/radarr:/config
+      - ${DATA_DIR}:/data
+
+  sonarr:
+    <<: *common
+    image: lscr.io/linuxserver/sonarr:latest
+    networks: [default, selfhost]   # selfhost: reach ntfy for phone notifications
+    ports: ["127.0.0.1:8989:8989"]
+    volumes:
+      - ${CONFIG_DIR}/sonarr:/config
+      - ${DATA_DIR}:/data
+
+  prowlarr:
+    <<: *common
+    image: lscr.io/linuxserver/prowlarr:latest
+    ports: ["127.0.0.1:9696:9696"]
+    volumes:
+      - ${CONFIG_DIR}/prowlarr:/config
+
+  qbittorrent:
+    <<: *common
+    image: lscr.io/linuxserver/qbittorrent:latest
+    environment:
+      <<: *env
+      WEBUI_PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "6881:6881"
+      - "6881:6881/udp"
+    volumes:
+      - ${CONFIG_DIR}/qbittorrent:/config
+      - ${DATA_DIR}:/data
+
+  # Network-wide ad blocking + local names (tv.home). Devices must be pointed at
+  # ${LAN_IP} as their DNS server to use it.
+  pihole:
+    image: pihole/pihole:latest
+    restart: unless-stopped
+    ports:
+      - "${LAN_IP}:53:53/tcp"
+      - "${LAN_IP}:53:53/udp"
+      - "${TS_IP}:53:53/tcp"     # Tailscale: tailnet devices use this as DNS
+      - "${TS_IP}:53:53/udp"
+      - "127.0.0.1:8081:80"
+    environment:
+      TZ: ${TZ}
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD}
+      FTLCONF_dns_upstreams: "1.1.1.1;9.9.9.9"
+      FTLCONF_dns_listeningMode: "all"
+      # Blocked domains get "no such domain" instead of 0.0.0.0, which browsers on
+      # this machine would treat as localhost (and open Jellyfin).
+      FTLCONF_dns_blocking_mode: "NX"
+      FTLCONF_dns_hosts: "${LAN_IP} tv.home"
+    volumes:
+      - ${CONFIG_DIR}/pihole:/etc/pihole
+
+networks:
+  # Shared with ../notify (ntfy). Created by main.py / ../selfhost.py before `up`.
+  selfhost:
+    external: true

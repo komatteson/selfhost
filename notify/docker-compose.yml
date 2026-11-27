@@ -1,0 +1,37 @@
+# ntfy — push notifications from every app to your phone.
+#   Apps on this machine post to http://127.0.0.1:2586 (see push.py).
+#   Containers on the shared "selfhost" network post to http://ntfy.
+#   Your phone subscribes at NTFY_BASE_URL, the tailnet HTTPS address that
+#   `tailscale serve` puts in front of :2586. Nothing is exposed to the internet.
+# ../selfhost.py writes .env (base URL, uid) on every start.
+name: notify
+
+services:
+  ntfy:
+    image: binwiederhier/ntfy:v2.11.0
+    command: serve
+    restart: unless-stopped
+    user: "${PUID}:${PGID}"
+    ports: ["127.0.0.1:2586:80"]
+    environment:
+      TZ: ${TZ}
+      NTFY_BASE_URL: ${NTFY_BASE_URL}
+      # iOS only wakes an app through Apple's push service, which ntfy reaches via ntfy.sh.
+      # ntfy.sh only receives a "poll now" ping holding a hash of the topic; the phone then
+      # fetches the message itself from this server, over the tailnet.
+      NTFY_UPSTREAM_BASE_URL: https://ntfy.sh
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+      NTFY_CACHE_DURATION: 72h
+      NTFY_BEHIND_PROXY: "true"
+    volumes:
+      - ./cache:/var/cache/ntfy
+    networks: [selfhost]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 -O- http://localhost:80/v1/health | grep -q true"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+networks:
+  selfhost:
+    external: true   # created by selfhost.py / okm_tv/main.py; okm_tv's services join it too

@@ -1,0 +1,63 @@
+# Materialious — clean, Material Design YouTube, tailnet only.
+#   Runs in "full" mode: its own YouTube engine (youtubei.js + SABR player), accounts,
+#   and a proxy that relays video through this machine. No Invidious needed.
+#   Listens on 127.0.0.1:3000 only; `tailscale serve` puts it at https://<tailnet name>:8300.
+# ../selfhost.py writes .env (COOKIE_SECRET, made once) on every start.
+# YouTube changes things often; watchtower pulls fixed images nightly.
+name: materialious
+
+services:
+  materialious:
+    image: wardpearce/materialious-full:latest
+    restart: unless-stopped
+    container_name: materialious
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--spider", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    environment:
+      TZ: ${TZ}
+      COOKIE_SECRET: ${COOKIE_SECRET}
+      DATABASE_CONNECTION_URI: "sqlite:///materialious-data/materialious.db"
+      PUBLIC_PLAYER_ID: ""
+
+      # Accounts are optional: they sync subscriptions/history across devices.
+      # Only your tailnet can reach this, so anyone can register and nobody has to.
+      PUBLIC_INTERNAL_AUTH: "true"
+      PUBLIC_REQUIRE_AUTH: "false"
+      PUBLIC_REGISTRATION_ALLOWED: "true"
+      PUBLIC_QUICK_CONNECT: "true"
+      PUBLIC_ADMIN_USERNAMES: ""
+      PUBLIC_CAPTCHA_DISABLED: "true"
+      RATE_LIMIT_DISABLED: "false"
+      HISTORY_CULLING: "365"
+
+      PUBLIC_PROXY_DISABLED: "false"
+      PUBLIC_DOWNLOAD_DISABLED: "false"
+      PUBLIC_REQUIRE_BROWSER_COMPANION: "false"
+
+      PUBLIC_DEFAULT_INVIDIOUS_INSTANCE: ""   # none: use the built-in YouTube engine
+      PUBLIC_DEFAULT_RETURNYTDISLIKES_INSTANCE: "https://returnyoutubedislikeapi.com"
+      PUBLIC_DEFAULT_SPONSERBLOCK_INSTANCE: "https://sponsor.ajay.app"
+      PUBLIC_DEFAULT_DEARROW_INSTANCE: "https://sponsor.ajay.app"
+      PUBLIC_DEFAULT_DEARROW_THUMBNAIL_INSTANCE: "https://dearrow-thumb.ajay.app"
+
+      # First-visit defaults only (each browser keeps its own after that). Calm blue, not red.
+      PUBLIC_DEFAULT_SETTINGS: '{"themeColor": "#3b6ea5", "region": "US"}'
+    volumes:
+      - ./data:/materialious-data
+
+  watchtower:
+    image: nickfedor/watchtower:latest
+    restart: unless-stopped
+    container_name: materialious-watchtower
+    environment:
+      TZ: ${TZ}
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_SCHEDULE: "0 15 4 * * *"   # 04:15 daily
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: materialious

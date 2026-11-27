@@ -1,0 +1,4 @@
+data/
+config/*
+!config/jellyfin-web.base.json
+.env

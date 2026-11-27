@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analytics · Budget</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f9f9f7; --surface: #fcfcfb; --border: rgba(11,11,11,0.10);
+      --text: #0b0b0b; --text-2: #52514e; --muted: #898781; --grid: #e1e0d9; --axis: #c3c2b7;
+      --accent: #2a78d6; --track: #cde2fb;
+      --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+      --s-other: #898781;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --page: #0d0d0d; --surface: #1a1a19; --border: rgba(255,255,255,0.10);
+        --text: #ffffff; --text-2: #c3c2b7; --muted: #898781; --grid: #2c2c2a; --axis: #383835;
+        --accent: #3987e5; --track: #184f95;
+        --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--page); color: var(--text); }
+    header { display: flex; align-items: center; gap: 16px; padding: 16px 32px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+    header h1 { font-size: 20px; margin: 0; }
+    nav { display: flex; gap: 4px; flex: 1; }
+    nav a { color: var(--text-2); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+    nav a.active { background: var(--page); color: var(--text); font-weight: 600; }
+    .synced { color: var(--muted); font-size: 13px; }
+    button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+    main { max-width: 1100px; margin: 0 auto; padding: 24px 32px 64px; display: grid; gap: 24px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; position: relative; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .empty { text-align: center; padding: 48px; }
+    a { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; font-weight: 500; color: var(--muted); font-size: 13px; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+    td { padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .scroll { max-height: 520px; overflow: auto; }
+    .filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      position: sticky; top: 0; z-index: 3; margin: -24px -32px 0; padding: 12px 32px;
+      background: var(--page); border-bottom: 1px solid var(--border); }
+    .filters h2 { margin: 0 12px 0 0; font-size: 18px; }
+    /* Names the slice every chart is drawn from, so a scrolled-past filter is never a mystery. */
+    .scope { font-size: 13px; color: var(--muted); margin: -8px 0 12px; }
+    .scope b { color: var(--text-2); font-weight: 600; }
+    .seg { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px; flex-wrap: wrap; }
+    .seg button { border: 0; color: var(--text-2); padding: 5px 12px; border-radius: 7px; }
+    .seg button.on { background: var(--accent); color: #fff; }
+    /* Savings over time: same chart anatomy as the Balances page. */
+    .hist-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hist-summary { margin: 0 0 4px; font-size: 14px; color: var(--text-2); }
+    .hist-summary b { color: var(--text); font-variant-numeric: tabular-nums; }
+    .legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-2); margin-top: 8px; flex-wrap: wrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .key-saved { display: inline-block; width: 16px; height: 2px; border-radius: 1px; background: var(--accent); }
+    .key-target { display: inline-block; width: 16px; height: 2px; border-radius: 1px; background: var(--text); }
+    .key-open { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); box-sizing: content-box; }
+    .chart { position: relative; margin-top: 8px; }
+    .chart svg { display: block; width: 100%; overflow: visible; }
+    .chart svg:focus { outline: none; }
+    .chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+    .tick { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+    .tooltip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; min-width: 180px; z-index: 2; }
+    .tooltip .date { color: var(--muted); margin-bottom: 4px; }
+    .tooltip .row { display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; }
+    .tooltip .row b { font-variant-numeric: tabular-nums; }
+    .tooltip .verdict { margin-top: 4px; color: var(--text-2); }
+    .tooltip .row.keyed { justify-content: flex-start; align-items: center; gap: 8px; }
+    .tooltip .row.keyed b { min-width: 52px; text-align: right; }
+    .tooltip .row.keyed span { color: var(--text-2); }
+    details.table-view { margin-top: 12px; font-size: 13px; color: var(--text-2); }
+    details.table-view summary { cursor: pointer; color: var(--muted); }
+    /* Spending by category: a legend that toggles each line on and off. */
+    .legend.toggles { gap: 4px 6px; }
+    .legend.toggles button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 999px; padding: 3px 10px 3px 8px; font-size: 13px; color: var(--text-2); background: transparent; }
+    .legend.toggles button:hover { background: var(--grid); }
+    .legend.toggles button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .legend.toggles button[aria-pressed="false"] { color: var(--muted); }
+    .legend.toggles button[aria-pressed="false"] .key-line { opacity: .45; }
+    .key-line { display: inline-block; width: 16px; height: 2px; border-radius: 1px; background: var(--c); }
+    .legend .bulk { margin-left: auto; display: inline-flex; gap: 2px; }
+    .legend .bulk button { border: 0; color: var(--muted); padding: 3px 8px; }
+    .legend .bulk button:hover { color: var(--accent); background: transparent; }
+    .chart .end-label { font-size: 12px; fill: var(--text-2); }
+    .chart .empty-note { padding: 48px 0; text-align: center; }
+    svg g.line { transition: opacity .12s; }
+    svg.focusing g.line:not(.focus) { opacity: .2; }
+  </style>
+  <link rel="stylesheet" href="/static/mobile.css">
+</head>
+<body>
+  <header>
+    <h1>Budget</h1>
+    <nav><a href="/">Budget</a><a href="/analytics" class="active">Analytics</a><a href="/balances">Balances</a><a href="/settings">Settings</a><a href="/connect">Connect accounts</a></nav>
+    <span id="synced" class="synced"></span>
+  </header>
+  <main id="main"><p class="muted">Loading…</p></main>
+
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (n, cents = false) => (n ?? 0).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: cents ? 2 : 0, minimumFractionDigits: cents ? 2 : 0 });
+
+// Range and person apply to every chart on the page, and live in the URL hash so a view
+// survives a reload. Neither refetches: the API returns every month for everyone.
+const HIST_RANGES = { "3m": ["3 months", 3], "6m": ["6 months", 6], "1y": ["1 year", 12], all: ["All", Infinity] };
+let histRange = "3m", histWho = "";
+
+// Savings over time: a column per month for what was saved, with that month's savings target
+// as a tick across it.
+
+const compact = n => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const fmtMonth = (iso, opts = { month: "long", year: "numeric" }) => new Date(iso + "T00:00").toLocaleDateString("en-US", opts);
+
+function niceTicks(lo, hi, count = 4) {
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const raw = (hi - lo) / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const ticks = [];
+  for (let v = Math.floor(lo / step) * step; v <= hi + step * 0.001; v += step) ticks.push(v);
+  if (ticks[ticks.length - 1] < hi) ticks.push(ticks[ticks.length - 1] + step);
+  return ticks;
+}
+
+function svgEl(tag, attrs, parent) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+// The months in view, summed over whoever is selected. Targets exist for every person or
+// none, since they all start with tracking.
+function historyRows(d) {
+  const who = histWho ? [histWho] : d.people;
+  return d.history.slice(-HIST_RANGES[histRange][1]).map(r => {
+    const vs = who.map(p => r.people[p]);
+    const sum = k => vs.reduce((a, v) => a + v[k], 0);
+    return { month: r.month, partial: r.partial, income: sum("income"), spending: sum("spending"), saved: sum("saved"),
+             target: vs.every(v => v.target != null) ? sum("target") : null };
+  });
+}
+
+function historyVerdict(r) {
+  if (r.target == null) return "No target: before tracking started";
+  if (r.saved >= r.target - 0.5) return `✓ Hit the ${money(r.target)} target`;
+  return r.partial ? `${money(r.target - r.saved)} to go this month` : `${money(r.target - r.saved)} short of target`;
+}
+
+function historySummary(d, rows) {
+  const full = rows.filter(r => !r.partial);
+  const total = rows.reduce((a, r) => a + r.saved, 0);
+  const parts = [`Saved <b>${money(total)}</b> over ${rows.length} month${rows.length === 1 ? "" : "s"}`];
+  if (full.length > 1) parts.push(`<b>${money(full.reduce((a, r) => a + r.saved, 0) / full.length)}</b> a month on average${full.length < rows.length ? " (full months)" : ""}`);
+  const goalMonths = full.filter(r => r.target != null);
+  if (goalMonths.length) {
+    const hits = goalMonths.filter(r => r.saved >= r.target - 0.5).length;
+    parts.push(`hit the target in <b>${hits} of ${goalMonths.length}</b> full month${goalMonths.length === 1 ? "" : "s"} with goals`);
+  } else {
+    parts.push(`targets start ${fmtMonth(d.track_start)}${rows.some(r => r.target != null) ? ", still in progress" : ""}`);
+  }
+  return parts.join(" · ");
+}
+
+// Month labels along the bottom, thinned so they never crowd. The year shows on January and on
+// the first label when the range spans more than one year.
+function drawMonthLabels(svg, months, cx, pw, height) {
+  const every = Math.max(1, Math.ceil(months.length / Math.max(1, Math.floor(pw / 52))));
+  const years = new Set(months.map(m => m.slice(0, 4))).size > 1;
+  months.forEach((month, i) => {
+    if (i % every) return;
+    const withYear = years && (i === 0 || month.slice(5, 7) === "01");
+    // "Nov ’24", not "Nov 24", which reads as a day of the month.
+    svgEl("text", { x: cx(i), y: height - 8, "text-anchor": "middle", class: "tick" }, svg).textContent =
+      fmtMonth(month, { month: "short" }) + (withYear ? ` ’${month.slice(2, 4)}` : "");
+  });
+}
+
+function drawHistory(d) {
+  const box = document.getElementById("histchart");
+  if (!box) return;
+  const rows = historyRows(d);
+  document.getElementById("histsummary").innerHTML = historySummary(d, rows);
+  document.getElementById("histlegend").innerHTML = `<span><i class="key-saved"></i>Saved</span>`
+    + (rows.some(r => r.target != null) ? `<span><i class="key-target"></i>Monthly savings target</span>` : "")
+    + (rows.some(r => r.partial) ? `<span><i class="key-open"></i>This month so far</span>` : "");
+  document.getElementById("histtable").innerHTML = `
+    <thead><tr><th>Month</th><th class="num">Earned</th><th class="num">Spent</th><th class="num">Saved</th><th class="num">Target</th><th></th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${fmtMonth(r.month)}${r.partial ? " (so far)" : ""}</td><td class="num">${money(r.income)}</td>
+      <td class="num">${money(r.spending)}</td><td class="num">${money(r.saved)}</td>
+      <td class="num">${r.target == null ? "—" : money(r.target)}</td><td>${r.target == null ? "" : esc(historyVerdict(r))}</td></tr>`).join("")}</tbody>`;
+
+  box.innerHTML = "";
+  const width = box.clientWidth, height = 260;
+  const m = { top: 12, right: 8, bottom: 28, left: 56 };
+  const pw = width - m.left - m.right, ph = height - m.top - m.bottom;
+  const values = rows.flatMap(r => [r.saved, r.target ?? 0]);
+  const ticks = niceTicks(Math.min(0, ...values), Math.max(0, ...values));
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const y = v => m.top + ph - (v - y0) / (y1 - y0) * ph;
+  const band = pw / rows.length, bw = Math.max(2, Math.min(24, band * 0.6));
+  const cx = i => m.left + band * (i + 0.5);
+
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, height, tabindex: 0, role: "img",
+    "aria-label": `Savings by month, ${fmtMonth(rows[0].month)} to ${fmtMonth(rows[rows.length - 1].month)}. Use arrow keys to step through months.` }, box);
+  const highlight = svgEl("rect", { y: m.top, height: ph, width: band, rx: 4, fill: "var(--grid)", opacity: 0.5, visibility: "hidden" }, svg);
+
+  for (const v of ticks) {
+    if (v !== 0) svgEl("line", { x1: m.left, x2: m.left + pw, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }, svg);
+    svgEl("text", { x: m.left - 8, y: y(v) + 4, "text-anchor": "end", class: "tick" }, svg).textContent = compact(v);
+  }
+
+  drawMonthLabels(svg, rows.map(r => r.month), cx, pw, height);
+
+  // Columns grow from zero, with a 4px rounded end away from it and a square base on it.
+  const base = y(0);
+  rows.forEach((r, i) => {
+    const end = y(r.saved), x0 = cx(i) - bw / 2, x1 = cx(i) + bw / 2;
+    const rad = Math.min(4, Math.abs(base - end), bw / 2), dir = end < base ? 1 : -1;
+    if (Math.abs(base - end) < 0.5) return;
+    svgEl("path", { d: `M${x0},${base}V${end + dir * rad}Q${x0},${end} ${x0 + rad},${end}H${x1 - rad}Q${x1},${end} ${x1},${end + dir * rad}V${base}Z`,
+      fill: "var(--accent)", opacity: r.partial ? 0.15 : 0.35 }, svg);
+  });
+  svgEl("line", { x1: m.left, x2: m.left + pw, y1: base, y2: base, stroke: "var(--axis)", "stroke-width": 1 }, svg);
+
+  // The target: a tick across each month's column, joined by a dashed line between months.
+  const withTarget = rows.map((r, i) => ({ r, i })).filter(({ r }) => r.target != null);
+  if (withTarget.length > 1) {
+    svgEl("path", { d: withTarget.map(({ r, i }, k) => `${k ? "L" : "M"}${cx(i)},${y(r.target)}`).join(""), fill: "none",
+      stroke: "var(--text)", "stroke-width": 2, "stroke-dasharray": "5 4", "stroke-linecap": "round", opacity: 0.55 }, svg);
+  }
+  withTarget.forEach(({ r, i }) => svgEl("line", { x1: cx(i) - bw / 2 - 4, x2: cx(i) + bw / 2 + 4, y1: y(r.target), y2: y(r.target),
+    stroke: "var(--text)", "stroke-width": 2, "stroke-linecap": "round" }, svg));
+
+  // Saved: a line through the ends of the columns. The month still underway gets an open marker
+  // and no line into it: so far it has barely started, and a line would read as a collapse.
+  const point = (r, i) => `${cx(i)},${y(r.saved)}`;
+  const done = rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.partial);
+  if (done.length > 1) {
+    svgEl("path", { d: done.map(({ r, i }, k) => `${k ? "L" : "M"}${point(r, i)}`).join(""), fill: "none", stroke: "var(--accent)",
+      "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  }
+  rows.forEach((r, i) => svgEl("circle", { cx: cx(i), cy: y(r.saved), r: 4, fill: r.partial ? "var(--surface)" : "var(--accent)",
+    stroke: r.partial ? "var(--accent)" : "var(--surface)", "stroke-width": 2 }, svg));
+
+  // Hover layer: the whole month's band is the target, not just the column.
+  const tip = document.createElement("div");
+  tip.className = "tooltip";
+  box.appendChild(tip);
+  let current = null;
+  function show(i) {
+    current = i = Math.max(0, Math.min(rows.length - 1, i));
+    const r = rows[i];
+    highlight.setAttribute("x", m.left + band * i);
+    highlight.setAttribute("visibility", "visible");
+    tip.innerHTML = `<div class="date">${fmtMonth(r.month)}${r.partial ? " · so far" : ""}${histWho ? ` · ${esc(histWho)}` : ""}</div>
+      <div class="row"><span>Earned</span><b>${money(r.income)}</b></div>
+      <div class="row"><span>Spent</span><b>${money(r.spending)}</b></div>
+      <div class="row"><span>Saved</span><b>${money(r.saved)}</b></div>
+      ${r.target != null ? `<div class="row"><span>Target</span><b>${money(r.target)}</b></div>` : ""}
+      <div class="verdict">${esc(historyVerdict(r))}</div>`;
+    tip.style.display = "block";
+    const right = cx(i) + bw / 2 + 12;
+    tip.style.left = `${right + tip.offsetWidth > width ? cx(i) - bw / 2 - 12 - tip.offsetWidth : right}px`;
+    tip.style.top = `${m.top}px`;
+  }
+  function hide() {
+    current = null;
+    highlight.setAttribute("visibility", "hidden");
+    tip.style.display = "none";
+  }
+  rows.forEach((_, i) => {
+    const hit = svgEl("rect", { x: m.left + band * i, y: m.top, width: band, height: ph, fill: "transparent" }, svg);
+    hit.addEventListener("pointerenter", () => show(i));
+  });
+  svg.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") hide(); });
+  let pointed = false;  // Focused by a click or tap, not the keyboard.
+  svg.addEventListener("pointerdown", () => { pointed = true; });
+  svg.addEventListener("focus", () => { if (!pointed) show(rows.length - 1); });
+  svg.addEventListener("blur", () => { pointed = false; hide(); });
+  svg.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") { show((current ?? rows.length) - 1); e.preventDefault(); }
+    if (e.key === "ArrowRight") { show((current ?? -1) + 1); e.preventDefault(); }
+  });
+}
+
+// Spending by category: every category is a line on one chart, switched on and off from the
+// legend, so one category can be followed month to month and set against the others.
+const MAX_COLORED = 8;  // Past eight, the rest fold into one grey "Other" line, never a ninth hue.
+const DEFAULT_ON = 4;
+let shownCats = null;  // Ids of the lines that are on; chosen on first draw, then the reader's.
+
+// Full months only: the month still underway would drag every line toward zero.
+function categoryMonths(d) {
+  return d.history.filter(r => !r.partial).slice(-HIST_RANGES[histRange][1]);
+}
+
+// A category's spending in each month in view, for whoever is selected.
+function categoryValues(d, months) {
+  const who = histWho ? [histWho] : d.people;
+  const raw = {};
+  months.forEach((r, i) => who.forEach(p => {
+    for (const [code, v] of Object.entries(r.people[p].categories)) (raw[code] ||= months.map(() => 0))[i] += v;
+  }));
+  return raw;
+}
+
+// Colors follow the category, not its rank in the current view: slots go out by spending in the
+// last six finished months (both people), so changing the range or person never repaints a
+// line, and today's biggest categories get the colors rather than ones from years ago.
+const SLOT_MONTHS = 6;
+function categorySlots(d) {
+  const totals = {};
+  d.history.filter(r => !r.partial).slice(-SLOT_MONTHS).forEach(r => d.people.forEach(p => {
+    for (const [code, v] of Object.entries(r.people[p].categories)) totals[code] = (totals[code] || 0) + v;
+  }));
+  return Object.keys(totals).filter(c => totals[c] > 0.5).sort((a, b) => totals[b] - totals[a]);
+}
+
+function categorySeries(d, months, raw) {
+  const ranked = categorySlots(d), rest = ranked.slice(MAX_COLORED);
+  const sum = codes => months.map((_, i) => codes.reduce((a, c) => a + (raw[c] ? raw[c][i] : 0), 0));
+  const series = ranked.slice(0, MAX_COLORED).map((code, k) => ({ id: code, label: d.category_labels[code] || code, color: `var(--s${k + 1})`, values: sum([code]) }));
+  if (rest.length) series.push({ id: "_other", label: `Other (${rest.length} more)`, color: "var(--s-other)", values: sum(rest) });
+  series.push({ id: "_total", label: "All spending", color: "var(--text)", dash: "6 4", values: sum(Object.keys(raw)) });
+  series.forEach(s => { s.total = s.values.reduce((a, v) => a + v, 0); });
+  return series;
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function drawCategories(d) {
+  const box = document.getElementById("catchart");
+  if (!box) return;
+  const months = categoryMonths(d), raw = categoryValues(d, months), series = categorySeries(d, months, raw);
+  if (!shownCats) {
+    shownCats = new Set(series.filter(s => !s.id.startsWith("_") && s.total > 0.5)
+      .sort((a, b) => b.total - a.total).slice(0, DEFAULT_ON).map(s => s.id));
+  }
+
+  // Legend: one toggle per line, in a fixed order so nothing jumps around when filters change.
+  const legend = document.getElementById("catlegend");
+  legend.replaceChildren(...series.map(s => {
+    const b = el("button");
+    b.type = "button";
+    b.dataset.id = s.id;
+    b.setAttribute("aria-pressed", shownCats.has(s.id));
+    const key = el("i", "key-line");
+    key.style.setProperty("--c", s.color);
+    b.append(key, el("span", "", s.label));
+    return b;
+  }));
+  const bulk = el("span", "bulk");
+  const all = el("button", "", "Show all"), none = el("button", "", "Hide all");
+  all.type = none.type = "button";
+  all.onclick = () => { shownCats = new Set(series.map(s => s.id)); drawCategories(d); };
+  none.onclick = () => { shownCats = new Set(); drawCategories(d); };
+  bulk.append(all, none);
+  legend.append(bulk);
+  legend.querySelectorAll("button[data-id]").forEach(b => {
+    b.onclick = () => { shownCats.has(b.dataset.id) ? shownCats.delete(b.dataset.id) : shownCats.add(b.dataset.id); drawCategories(d); };
+    b.onpointerenter = b.onfocus = () => focusLine(b.dataset.id);
+    b.onpointerleave = b.onblur = () => focusLine(null);
+  });
+
+  // Table view: every category, not just the ones the chart folds together.
+  const rows = Object.entries(raw).map(([code, values]) => ({ label: d.category_labels[code] || code, values, total: values.reduce((a, v) => a + v, 0) }))
+    .filter(r => Math.abs(r.total) > 0.5).sort((a, b) => b.total - a.total);
+  const total = series[series.length - 1];
+  document.getElementById("cattable").innerHTML = `
+    <thead><tr><th>Category</th>${months.map(r => `<th class="num">${fmtMonth(r.month, { month: "short", year: "2-digit" })}</th>`).join("")}<th class="num">Total</th></tr></thead>
+    <tbody>${[...rows, { label: "All spending", values: total.values, total: total.total }].map(r =>
+      `<tr><td>${esc(r.label)}</td>${r.values.map(v => `<td class="num">${money(v)}</td>`).join("")}<td class="num">${money(r.total)}</td></tr>`).join("")}</tbody>`;
+
+  box.replaceChildren();
+  const visible = series.filter(s => shownCats.has(s.id));
+  if (!months.length || !visible.length) {
+    box.append(el("p", "muted empty-note", months.length ? "Pick a category in the legend to plot it." : "No finished months yet."));
+    return;
+  }
+
+  const width = box.clientWidth, height = 320;
+  const labelled = visible.length <= DEFAULT_ON && width >= 560;  // Names at the line ends, while there's room for them.
+  const m = { top: 12, right: labelled ? 190 : 16, bottom: 28, left: 56 };
+  const pw = width - m.left - m.right, ph = height - m.top - m.bottom;
+  const everything = visible.flatMap(s => s.values);
+  const ticks = niceTicks(Math.min(0, ...everything), Math.max(0, ...everything));
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const y = v => m.top + ph - (v - y0) / (y1 - y0) * ph;
+  const band = pw / months.length, cx = i => m.left + band * (i + 0.5);
+
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, height, tabindex: 0, role: "img",
+    "aria-label": `Spending by month for ${visible.map(s => s.label).join(", ")}, ${fmtMonth(months[0].month)} to ${fmtMonth(months[months.length - 1].month)}. Use arrow keys to step through months.` }, box);
+  const highlight = svgEl("rect", { y: m.top, height: ph, width: band, rx: 4, fill: "var(--grid)", opacity: 0.5, visibility: "hidden" }, svg);
+  for (const v of ticks) {
+    svgEl("line", { x1: m.left, x2: m.left + pw, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }, svg);
+    svgEl("text", { x: m.left - 8, y: y(v) + 4, "text-anchor": "end", class: "tick" }, svg).textContent = compact(v);
+  }
+  drawMonthLabels(svg, months.map(r => r.month), cx, pw, height);
+
+  // Biggest first, so the smaller lines are drawn on top and never buried.
+  [...visible].sort((a, b) => b.total - a.total).forEach(s => {
+    const g = svgEl("g", { class: "line", "data-id": s.id }, svg);
+    if (months.length > 1) {
+      svgEl("path", { d: s.values.map((v, i) => `${i ? "L" : "M"}${cx(i).toFixed(1)},${y(v).toFixed(1)}`).join(""), fill: "none", stroke: s.color,
+        "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", ...(s.dash ? { "stroke-dasharray": s.dash } : {}) }, g);
+    }
+    s.values.forEach((v, i) => svgEl("circle", { cx: cx(i), cy: y(v), r: 4, fill: s.color, stroke: "var(--surface)", "stroke-width": 2 }, g));
+  });
+
+  // Names at the line ends, nudged apart where lines finish close together.
+  if (labelled) {
+    const ends = visible.map(s => ({ s, at: y(s.values[s.values.length - 1]) })).sort((a, b) => a.at - b.at);
+    ends.forEach((e, k) => { e.y = k && e.at < ends[k - 1].y + 15 ? ends[k - 1].y + 15 : e.at; });
+    const over = ends.length ? ends[ends.length - 1].y - (m.top + ph) : 0;
+    if (over > 0) ends.forEach(e => { e.y -= over; });
+    ends.forEach(({ s, y: ly }) => {
+      const t = svgEl("text", { x: cx(months.length - 1) + 12, y: ly + 4, class: "end-label", "data-id": s.id }, svg);
+      t.textContent = `${s.label} `;
+      svgEl("tspan", { "font-weight": 600, fill: "var(--text)" }, t).textContent = money(s.values[s.values.length - 1]);
+    });
+  }
+
+  // Hover layer: the crosshair snaps to a month, and the tooltip lists every line on that month.
+  const cross = svgEl("line", { y1: m.top, y2: m.top + ph, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" }, svg);
+  const tip = el("div", "tooltip");
+  box.append(tip);
+  let current = null;
+  function show(i) {
+    current = i = Math.max(0, Math.min(months.length - 1, i));
+    highlight.setAttribute("x", m.left + band * i);
+    highlight.setAttribute("visibility", "visible");
+    cross.setAttribute("x1", cx(i)); cross.setAttribute("x2", cx(i)); cross.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("div", "date", fmtMonth(months[i].month)));
+    [...visible].sort((a, b) => b.values[i] - a.values[i]).forEach(s => {
+      const row = el("div", "row keyed"), key = el("i", "key-line");
+      key.style.setProperty("--c", s.color);
+      row.append(key, el("b", "", money(s.values[i])), el("span", "", s.label));
+      tip.append(row);
+    });
+    tip.style.display = "block";
+    const right = cx(i) + 14;
+    tip.style.left = `${right + tip.offsetWidth > width ? cx(i) - 14 - tip.offsetWidth : right}px`;
+    tip.style.top = `${m.top}px`;
+  }
+  function hide() {
+    current = null;
+    highlight.setAttribute("visibility", "hidden");
+    cross.setAttribute("visibility", "hidden");
+    tip.style.display = "none";
+  }
+  months.forEach((_, i) => svgEl("rect", { x: m.left + band * i, y: m.top, width: band, height: ph, fill: "transparent" }, svg)
+    .addEventListener("pointerenter", () => show(i)));
+  svg.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") hide(); });
+  let pointed = false;  // Focused by a click or tap, not the keyboard.
+  svg.addEventListener("pointerdown", () => { pointed = true; });
+  svg.addEventListener("focus", () => { if (!pointed) show(months.length - 1); });
+  svg.addEventListener("blur", () => { pointed = false; hide(); });
+  svg.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") { show((current ?? months.length) - 1); e.preventDefault(); }
+    if (e.key === "ArrowRight") { show((current ?? -1) + 1); e.preventDefault(); }
+  });
+}
+
+// Pointing at a legend entry fades the other lines, to pick one out of a crowd.
+function focusLine(id) {
+  const svg = document.querySelector("#catchart svg");
+  if (!svg) return;
+  svg.classList.toggle("focusing", id != null);
+  svg.querySelectorAll("g.line").forEach(g => g.classList.toggle("focus", g.dataset.id === id));
+}
+
+function render(d) {
+  dash = d;
+  const main = document.getElementById("main");
+  if (!d.has_items || !d.history.length) {
+    main.innerHTML = `<div class="card empty"><h2>No data yet</h2><p class="muted"><a href="/connect">Connect your accounts</a> to get started.</p></div>`;
+    return;
+  }
+  main.innerHTML = `
+    <div class="filters">
+      <h2>Analytics</h2>
+      <div class="seg" id="ranges" aria-label="Time range">
+        ${Object.entries(HIST_RANGES).map(([k, [label]]) => `<button data-range="${k}">${label}</button>`).join("")}
+      </div>
+      <div class="seg" id="who" aria-label="Whose money">
+        <button data-who="">Both</button>${d.people.map(p => `<button data-who="${esc(p)}">${esc(p)}</button>`).join("")}
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>Savings over time</h2>
+      <p class="scope" id="histscope"></p>
+      <p class="hist-summary" id="histsummary"></p>
+      <div class="legend" id="histlegend"></div>
+      <div class="chart" id="histchart"></div>
+      <details class="table-view"><summary>Show as table</summary><div class="scroll"><table id="histtable"></table></div></details>
+    </section>
+
+    <section class="card">
+      <h2>Spending by category</h2>
+      <p class="scope" id="catscope"></p>
+      <p class="muted">Finished months only.</p>
+      <div class="legend toggles" id="catlegend"></div>
+      <div class="chart" id="catchart"></div>
+      <details class="table-view"><summary>Show as table</summary><div class="scroll"><table id="cattable"></table></div></details>
+    </section>`;
+  drawAll();
+}
+
+function scopeText(months) {
+  const who = histWho ? `<b>${esc(histWho)}</b> only` : `<b>${dash.people.map(esc).join(" + ")}</b> together`;
+  const span = months.length
+    ? `${fmtMonth(months[0].month, { month: "short", year: "numeric" })}–${fmtMonth(months[months.length - 1].month, { month: "short", year: "numeric" })}`
+    : "no months";
+  return `${who} · ${span}`;
+}
+
+function drawAll() {
+  document.querySelectorAll("#ranges button").forEach(b => b.classList.toggle("on", b.dataset.range === histRange));
+  document.querySelectorAll("#who button").forEach(b => b.classList.toggle("on", b.dataset.who === histWho));
+  drawHistory(dash);
+  drawCategories(dash);
+  document.getElementById("histscope").innerHTML = scopeText(historyRows(dash));
+  document.getElementById("catscope").innerHTML = scopeText(categoryMonths(dash));
+}
+
+function readHash() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  histRange = HIST_RANGES[params.get("range")] ? params.get("range") : "3m";
+  histWho = dash?.people.includes(params.get("who")) ? params.get("who") : "";
+}
+
+function setHash() {
+  const params = new URLSearchParams();
+  if (histRange !== "3m") params.set("range", histRange);
+  if (histWho) params.set("who", histWho);
+  history.replaceState(null, "", params.toString() ? `#${params}` : location.pathname);
+}
+
+let dash;
+document.getElementById("main").addEventListener("click", e => {
+  const range = e.target.closest("#ranges [data-range]"), who = e.target.closest("#who [data-who]");
+  if (range) histRange = range.dataset.range;
+  if (who) histWho = who.dataset.who;
+  if (range || who) { setHash(); drawAll(); }
+});
+let resizeFrame;
+window.addEventListener("resize", () => {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(() => dash && drawAll());
+});
+
+fetch("/api/analytics").then(async res => {
+  const d = await res.json();
+  if (!res.ok) throw new Error(d.error_message);
+  dash = d;
+  readHash();
+  if (d.synced_at) document.getElementById("synced").textContent = `Updated ${new Date(d.synced_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+  render(d);
+}).catch(e => document.getElementById("main").innerHTML = `<div class="card">Failed to load: ${esc(e.message)}</div>`);
+</script>
+</body>
+</html>
