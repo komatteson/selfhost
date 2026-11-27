@@ -7,6 +7,7 @@
     ./main.py stop      stop the stack
     ./main.py logs [service]   follow logs (Ctrl+C to quit)
 """
+import configparser
 import json
 import os
 import pathlib
@@ -284,6 +285,50 @@ grep -q "$tag" runtime.bundle.js && grep -q "runtime.bundle.js?$tag" index.html 
 '''
 
 
+# What a new qBittorrent gets wrong for this stack. Its WebUI wants a login (with a random
+# password printed to its log), which Radarr/Sonarr don't have, and it saves into /downloads,
+# a folder they can't see. Its WebUI port only listens on 127.0.0.1 and the Docker networks
+# (172.16.0.0/12), so skipping the login there is no wider than the port itself.
+QBITTORRENT = {
+    "BitTorrent": {"Session\\DefaultSavePath": "/data/torrents"},
+    "WebUI": {"AuthSubnetWhitelist": "172.16.0.0/12", "AuthSubnetWhitelistEnabled": "true",
+              "LocalHostAuth": "false"},
+}
+
+
+def configure_qbittorrent():
+    conf = CONFIG / "qbittorrent" / "qBittorrent" / "qBittorrent.conf"
+    for _ in range(30):  # written on qBittorrent's first start
+        if conf.exists():
+            break
+        time.sleep(1)
+    else:
+        print(f"{YELLOW}qBittorrent hasn't written {conf} yet; Radarr/Sonarr may not reach it.{RESET}")
+        return
+
+    def load():
+        c = configparser.ConfigParser(interpolation=None, strict=False)
+        c.optionxform = str  # keep key case: qBittorrent's keys are case-sensitive
+        c.read(conf)
+        return c
+
+    if all(load().get(sec, key, fallback=None) == val for sec, d in QBITTORRENT.items() for key, val in d.items()):
+        return
+    print("Setting up qBittorrent for Radarr/Sonarr…")
+    compose("stop", "qbittorrent")  # it rewrites its config on exit, so edit only while it's stopped
+    c = load()
+    for sec, d in QBITTORRENT.items():
+        if not c.has_section(sec):
+            c.add_section(sec)
+        for key, val in d.items():
+            c.set(sec, key, val)
+    with open(conf, "w") as f:
+        c.write(f, space_around_delimiters=False)
+    compose("start", "qbittorrent")
+    if not wait_for(8080):
+        sys.exit(f"{RED}qBittorrent didn't come back on :8080. Check: ./main.py logs qbittorrent{RESET}")
+
+
 def patch_jellyfin_login():
     """One-click profile tiles.
 
@@ -331,6 +376,7 @@ def start():
         if not wait_for(port):
             sys.exit(f"{RED}{name} didn't come up on :{port}. Check: ./main.py logs{RESET}")
     print("Wiring services together…")
+    configure_qbittorrent()
     wiring.main(quiet=True)
     patch_jellyfin_login()
     if "--no-report" not in sys.argv:
