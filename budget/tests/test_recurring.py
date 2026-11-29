@@ -45,10 +45,22 @@ def test_stable_text():
     check("match survives a new reference",
           recurring.name_matches("Sasha PAYMENT ID BBT433956476 ZELLE PAYMENT TO",
                                  "Sasha PAYMENT ID BBT999999999 ZELLE PAYMENT TO"), True)
-    # Two people paying one landlord stay apart: neither name contains the other.
-    check("payees stay distinct",
+    # A pending Zelle is worded differently from the posted one, with the same words reordered.
+    pending = "ZELLE PAYMENT TO - Sasha Callaway - PAYMENT ID BBT441316856"
+    check("pending wording still matches",
+          recurring.name_matches("Sasha Callaway PAYMENT ID ZELLE PAYMENT TO", pending), True)
+    check("posted wording matches a match copied from a pending one",
+          recurring.name_matches(pending, "Sasha Callaway PAYMENT ID BBT433922877 ZELLE PAYMENT TO"), True)
+    check("any word order",
+          recurring.name_matches("Callaway Sasha", "Sasha Callaway PAYMENT ID BBT433922877 ZELLE PAYMENT TO"), True)
+    check("a missing word still fails",
+          recurring.name_matches("Sasha Smith PAYMENT", pending), False)
+    check("the other payee's pending payment matches theirs",
           recurring.name_matches("Sasha PAYMENT ID ZELLE PAYMENT TO",
-                                 "Sasha Callaway PAYMENT ID BBT433922877 ZELLE PAYMENT TO"), False)
+                                 "ZELLE PAYMENT TO - Sasha - PAYMENT ID BBT441316857"), True)
+    check("money in never matches money out",
+          recurring.name_matches("Sasha Callaway PAYMENT ID ZELLE PAYMENT TO",
+                                 "ZELLE PAYMENT FROM - Sasha Callaway - PAYMENT ID BBT441316858"), False)
 
 
 def test_variable_matching():

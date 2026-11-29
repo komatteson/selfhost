@@ -3,6 +3,7 @@
 import csv
 import re
 from datetime import date, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 # Money moving between your own accounts. Counting these would double-count
@@ -95,12 +96,24 @@ def stable_text(name):
     return " ".join(words)
 
 
+@lru_cache(maxsize=None)
+def stable_words(name):
+    """The words of `name`'s stable text, with punctuation like a lone ` - ` dropped."""
+    return frozenset(w for w in (w.strip("-_,.:;*#()[]/") for w in stable_text(name).split()) if w)
+
+
 def name_matches(match, name):
-    """True if `match` is in `name`, ignoring the per-payment IDs either one may carry."""
+    """True if `match` is in `name`, or every word of it is, in any order.
+
+    Word order is ignored because banks reword a payment while it is pending: Truist shows
+    a posted Zelle as `Sasha Callaway PAYMENT ID BBT433922877 ZELLE PAYMENT TO` but the
+    pending one as `ZELLE PAYMENT TO - Sasha Callaway - PAYMENT ID BBT441316856`. Words
+    holding digits (per-payment IDs) are ignored on both sides.
+    """
     if match.lower() in name.lower():
         return True
-    stable_match = stable_text(match)
-    return bool(stable_match) and stable_match in stable_text(name)
+    wanted = stable_words(match)
+    return bool(wanted) and wanted <= stable_words(name)
 
 
 def classify(txn, rules, overrides=None):
