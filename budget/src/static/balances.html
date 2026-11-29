@@ -87,6 +87,7 @@
     .empty { padding: 24px 0 8px; color: var(--text-2); font-size: 14px; }
     a { color: var(--accent); }
   </style>
+  <link rel="stylesheet" href="/static/plain.css">
   <link rel="stylesheet" href="/static/mobile.css">
 </head>
 <body>
@@ -283,7 +284,7 @@ function tableView(series) {
     const label = parseDay(k + "-01").toLocaleDateString("en-US", { month: "short", year: "numeric" });
     return `<tr><td>${label}</td>${cells.map(c => `<td class="num">${c}</td>`).join("")}</tr>`;
   });
-  return `<details><summary>View as table (last value each month)</summary><table>
+  return `<details><summary>Table (month-end values)</summary><table>
     <thead><tr><th>Month</th>${series.map(s => `<th class="num">${esc(s.name)}</th>`).join("")}</tr></thead>
     <tbody>${rows.join("")}</tbody></table></details>`;
 }
@@ -296,7 +297,7 @@ function chartCard(id, title, subtitle, series, emptyText) {
       <h2>${esc(title)}</h2>
       ${subtitle ? `<div class="muted">${subtitle}</div>` : ""}
       ${!enough ? `<div class="empty">${emptyText}</div>` : `
-        ${plottable.length > 1 ? `<div class="legend">${plottable.map(s => `<button type="button" data-series="${esc(s.name)}" data-chart="${id}" aria-pressed="${!hidden.has(id + "|" + s.name)}" title="Show or hide"><i class="key" style="background:${s.color}"></i>${esc(s.name)}</button>`).join("")}</div>` : ""}
+        ${plottable.length > 1 ? `<div class="legend">${plottable.map(s => `<button type="button" data-series="${esc(s.name)}" data-chart="${id}" aria-pressed="${!hidden.has(id + "|" + s.name)}"><i class="key" style="background:${s.color}"></i>${esc(s.name)}</button>`).join("")}</div>` : ""}
         <div class="chart" id="${id}"></div>
         ${tableView(plottable)}`}
     </section>`;
@@ -310,7 +311,7 @@ function groupDelta(group, upIsGood) {
   const change = accounts.reduce((sum, a) => sum + a.points[a.points.length - 1][1] - a.points[0][1], 0);
   if (Math.round(change) === 0) return `<div class="delta">No change since ${fmtDay(firstDay)}</div>`;
   const good = (change > 0) === upIsGood;
-  return `<div class="delta ${good ? "good" : "bad"}">${change > 0 ? "▲ +" : "▼ −"}${money(Math.abs(change))} since ${fmtDay(firstDay)}</div>`;
+  return `<div class="delta ${good ? "good" : "bad"}">${change > 0 ? "+" : "−"}${money(Math.abs(change))} since ${fmtDay(firstDay)}</div>`;
 }
 
 const charts = [];
@@ -354,7 +355,6 @@ function render() {
   ];
 
   main.innerHTML = `
-    <p class="scope">${scopeText()}</p>
     <section class="card">
       <div class="hero-label">Net worth</div>
       <div class="hero">${money(netWorth)}</div>
@@ -382,7 +382,7 @@ function drawCharts() {
   for (const [el, series] of charts) {
     const shown = series.filter(s => !hidden.has(el.id + "|" + s.name));
     if (shown.length) lineChart(el, shown);
-    else el.innerHTML = `<div class="empty">All curves are hidden. Click a name above to show it.</div>`;
+    else el.innerHTML = `<div class="empty">All lines hidden.</div>`;
   }
 }
 
@@ -395,14 +395,6 @@ document.addEventListener("click", e => {
   drawCharts();
 });
 
-function scopeText() {
-  const people = data.people.length ? data.people : ["nobody"];
-  const whose = who ? `<b>${esc(who)}</b> only` : `<b>${people.map(esc).join(" + ")}</b> together`;
-  const span = currentRange() === "all"
-    ? "all history"
-    : `the last ${RANGES[currentRange()].replace(/^1 /, "")}`;
-  return `${whose} · ${span}`;
-}
 
 function currentRange() {
   const range = new URLSearchParams(location.hash.slice(1)).get("range");

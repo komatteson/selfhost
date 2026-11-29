@@ -158,6 +158,7 @@
     .custom.show { display: flex; }
     .custom input { font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
   </style>
+  <link rel="stylesheet" href="/static/plain.css">
   <link rel="stylesheet" href="/static/mobile.css">
 </head>
 <body>
@@ -190,7 +191,7 @@ function ago(iso) {
 
 function meter({ name, right, value, max, state = "", foot = "", status = "" }) {
   return `
-    <div class="meter-row" title="${esc(name)}: ${money(value)} of ${money(max)}">
+    <div class="meter-row">
       <div class="meter-head"><strong>${esc(name)}</strong><span class="sub">${right}</span></div>
       <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}" aria-label="${esc(name)}">
         <div class="fill ${state}" style="width:${pct(value, max)}%"></div>
@@ -199,16 +200,18 @@ function meter({ name, right, value, max, state = "", foot = "", status = "" }) 
     </div>`;
 }
 
+// Savings are always projected (bills still due are already taken off), so falling short
+// can't be fixed by spending less -- it is short, not "to go".
 function savingsStatus(saved, target, past) {
   if (target <= 0) return "No target";
-  if (saved >= target) return past ? "✓ Hit target" : "✓ On track";
-  return past ? `${money(target - saved)} short` : `${money(target - saved)} to go`;
+  if (saved >= target) return past ? "Hit target" : "On track";
+  return `${money(target - saved)} short`;
 }
 
 // One person's row inside a bucket or goal: name, bar, and the numbers.
 function personMeter({ name, value, max, state = "", text }) {
   return `
-    <div class="pm" title="${esc(name)}: ${money(value)} of ${money(max)}">
+    <div class="pm">
       <span class="who">${esc(name)}</span>
       <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}" aria-label="${esc(name)}">
         <div class="fill ${state}" style="width:${pct(value, max)}%"></div>
@@ -227,10 +230,10 @@ function bucketMeter(b) {
       ${b.people.map(p => {
         const left = p.limit - p.spent, ratio = p.limit > 0 ? p.spent / p.limit : 0;
         const state = ratio > 1 ? "critical" : ratio >= 0.85 ? "warning" : "";
-        const status = ratio > 1 ? `⚠ over by ${money(-left)}` : ratio >= 0.85 ? `! ${money(left)} left` : `${money(left)} left`;
-        const week = p.this_week != null ? ` · this week ${money(p.this_week)}` : "";
+        const status = ratio > 1 ? `over by ${money(-left)}` : `${money(left)} left`;
+        const week = p.this_week != null ? `, ${money(p.this_week)} this week` : "";
         return personMeter({ name: p.name, value: p.spent, max: p.limit, state,
-          text: `<b>${money(p.spent)}</b> of ${money(p.limit)} · ${status}${week}${p.upcoming > 0 ? ` · ${money(p.upcoming)} recurring due` : ""}` });
+          text: `<b>${money(p.spent)}</b> / ${money(p.limit)}, ${status}${week}${p.upcoming > 0 ? `, ${money(p.upcoming)} due` : ""}` });
       }).join("")}
       <div class="meter-foot"><span>${foot.join(" · ")}</span></div>
     </div>`;
@@ -240,12 +243,12 @@ function goalMeter(g) {
   const done = g.saved >= g.target;
   return `
     <div class="meter-row">
-      <div class="meter-head"><strong>${esc(g.name)}</strong><span class="sub">${money(g.saved)} of ${money(g.target)}${done ? " · ✓ Reached" : ""}</span></div>
+      <div class="meter-head"><strong>${esc(g.name)}</strong><span class="sub">${money(g.saved)} / ${money(g.target)}${done ? ", reached" : ""}</span></div>
       ${g.people.map(p => p.target > 0
         ? personMeter({ name: p.name, value: p.saved, max: p.target, state: p.saved >= p.target ? "good" : "",
-            text: p.saved >= p.target ? `<b>${money(p.saved)}</b> of ${money(p.target)} · ✓` : `<b>${money(p.saved)}</b> of ${money(p.target)} · ${money(p.monthly_needed)}/mo` })
-        : `<div class="pm"><span class="who">${esc(p.name)}</span><span class="na">No share (no recent income)</span><span></span></div>`).join("")}
-      <div class="meter-foot"><span>By ${fmtDateYear(g.by)} · ${g.months_left} month${g.months_left === 1 ? "" : "s"} left</span><span class="status">${done ? "" : `${money(g.monthly_needed)}/mo together`}</span></div>
+            text: `<b>${money(p.saved)}</b> / ${money(p.target)}${p.saved >= p.target ? "" : `, ${money(p.monthly_needed)}/mo`}` })
+        : `<div class="pm"><span class="who">${esc(p.name)}</span><span class="na">No share</span><span></span></div>`).join("")}
+      <div class="meter-foot"><span>By ${fmtDateYear(g.by)}</span><span class="status">${done ? "" : `${money(g.monthly_needed)}/mo`}</span></div>
     </div>`;
 }
 
@@ -262,9 +265,9 @@ function renderTransactions() {
   });
   if (catFilter && !counts[catFilter]) counts[catFilter] = { label: catFilter, n: 0 };
   const select = document.getElementById("catfilter");
-  select.innerHTML = `<option value="">All categories (${dash.transactions.length})</option>`
+  select.innerHTML = `<option value="">All categories</option>`
     + Object.entries(counts).sort((a, b) => a[1].label.localeCompare(b[1].label))
-      .map(([code, c]) => `<option value="${esc(code)}" ${code === catFilter ? "selected" : ""}>${esc(c.label)} (${c.n})</option>`).join("");
+      .map(([code, c]) => `<option value="${esc(code)}" ${code === catFilter ? "selected" : ""}>${esc(c.label)}</option>`).join("");
 
   const all = dash.transactions.map((t, i) => ({ t, i })).filter(({ t }) => !catFilter || t.primary === catFilter);
   // Spending that was paid back in full is hidden: it cost nothing in the end.
@@ -272,40 +275,38 @@ function renderTransactions() {
   const rows = showSettled ? all : all.filter(({ t }) => !t.settled);
   const spent = rows.reduce((sum, { t }) => sum + (t.kind === "spending" ? t.amount : 0), 0);
   const hidden = settled.length && !showSettled
-    ? ` <button class="folds" id="showsettled">Show ${settled.length} fully reimbursed</button>`
-    : settled.length ? ` <button class="folds" id="showsettled">Hide ${settled.length} fully reimbursed</button>` : "";
-  document.getElementById("txnsummary").innerHTML = (catFilter
-    ? `${rows.length} transaction${rows.length === 1 ? "" : "s"} · ${money(spent, true)} spent`
-    : `${rows.length} transactions · ${money(spent, true)} spent`) + hidden;
+    ? ` · <button class="folds" id="showsettled">Show ${settled.length} paid back</button>`
+    : settled.length ? ` · <button class="folds" id="showsettled">Hide ${settled.length} paid back</button>` : "";
+  document.getElementById("txnsummary").innerHTML = `${rows.length} transaction${rows.length === 1 ? "" : "s"}, ${money(spent, true)} spent` + hidden;
 
   document.getElementById("txns").innerHTML = rows.map(({ t, i }) => {
     const back = t.offsets.reduce((sum, c) => sum + c.amount, 0);  // negative: money in
     const open = unfoldedRows.has(t.id);
     const folds = t.offsets.length
       ? ` <button class="folds" data-expand="${esc(t.id)}">`
-        + `${open ? "▾" : "▸"} ${money(-back, true)} back${t.settled ? "" : ` from ${t.offsets.length}`}</button>`
+        + `${money(-back, true)} back${open ? " (hide)" : ""}</button>`
       : "";
     // Any money coming in can be assigned to spending it pays for -- a Venmo repayment,
     // a refund posted to the card, a split bill settled later.
     const canFold = t.amount < 0 && !t.offsets.length;
     return `
     <tr class="${t.kind === "transfer" ? "transfer" : ""}">
-      <td class="nowrap"><button class="cat" data-move="${i}" title="Change month">${fmtDate(t.date)}</button>${t.counted_in ? ` <span class="pill" title="Paid ${fmtDate(t.date)}">→ ${esc(fmtMonthName(t.counted_in, true))}</span>` : ""}</td>
+      <td class="nowrap"><button class="cat" data-move="${i}">${fmtDate(t.date)}</button>${t.counted_in ? ` <span class="pill">counted in ${esc(fmtMonthName(t.counted_in, true))}</span>` : ""}</td>
       <td>${esc(t.person)}</td>
-      <td><button class="cat" data-rename="${i}" title="${t.renamed ? esc(t.name) : "Rename"}">${esc(t.label)}</button>${t.renamed === "custom" ? ` <span class="pill" title="${esc(t.name)}">renamed</span>` : ""}${t.pending ? ` <span class="pill">pending</span>` : ""}${folds}${t.recurring ? ` <span class="pill" title="${esc(t.recurring)}">↻${t.renamed === "recurring" ? "" : ` ${esc(t.recurring)}`}</span>`
-        : (t.kind === "spending" && t.amount > 0) || (t.kind === "income" && t.amount < 0) ? ` <button class="track-btn" data-track="${i}" aria-label="Track ${esc(t.label)} as recurring">↻ Recurring?</button>` : ""}${canFold ? ` <button class="track-btn" data-fold="${i}" aria-label="Fold ${esc(t.label)} into spending">⤵ Paid back?</button>` : ""}</td>
-      <td><button class="cat" data-relabel="${i}" title="${esc(t.primary_label)}">${esc(t.category)}</button>${t.overridden ? ` <span class="pill">edited</span>` : ""}</td>
-      <td><span class="pill">${t.settled ? "Fully paid back" : t.between_people ? "Between you" : t.kind === "transfer" ? "Not counted" : t.kind === "income" ? "Income" : t.bucket ? esc(t.bucket) : t.no_detail ? "Card spending" : t.amount < 0 ? "Money back" : "Spending"}</span></td>
+      <td><button class="cat" data-rename="${i}">${esc(t.label)}</button>${t.pending ? ` <span class="pill">pending</span>` : ""}${folds}${t.recurring ? (t.renamed === "recurring" ? "" : ` <span class="pill">${esc(t.recurring)}</span>`)
+        : (t.kind === "spending" && t.amount > 0) || (t.kind === "income" && t.amount < 0) ? ` <button class="track-btn" data-track="${i}" aria-label="Track ${esc(t.label)} as recurring">Track</button>` : ""}${canFold ? ` <button class="track-btn" data-fold="${i}" aria-label="Fold ${esc(t.label)} into spending">Paid back</button>` : ""}</td>
+      <td><button class="cat" data-relabel="${i}">${esc(t.category)}</button></td>
+      <td><span class="pill">${t.settled ? "Paid back" : t.between_people ? "Between you" : t.kind === "transfer" ? "Not counted" : t.kind === "income" ? "Income" : t.bucket ? esc(t.bucket) : t.no_detail ? "Card spending" : t.amount < 0 ? "Money back" : "Spending"}</span></td>
       <td class="num ${t.amount < 0 ? "in" : ""}">${t.gross != null ? `<span class="gross">${money(t.gross, true)}</span>` : ""}${t.amount < 0 ? "+" + money(-t.amount, true) : money(t.amount, true)}</td>
     </tr>` + (open ? t.offsets.map(c => `
     <tr class="fold">
       <td class="nowrap">${fmtDate(c.date)}</td>
       <td>${esc(c.person)}</td>
-      <td>↳ ${esc(c.label)}${c.auto ? ` <span class="pill">auto</span>` : ""} <button class="track-btn" data-unfold="${esc(c.id)}" data-auto="${c.auto ? 1 : ""}">✕ unfold</button></td>
-      <td colspan="2">Subtracted from ${esc(t.label)}</td>
+      <td>${esc(c.label)} <button class="track-btn" data-unfold="${esc(c.id)}" data-auto="${c.auto ? 1 : ""}">Unfold</button></td>
+      <td colspan="2"></td>
       <td class="num in">+${money(-c.amount, true)}</td>
     </tr>`).join("") : "");
-  }).join("") || `<tr><td colspan="6" class="muted">No transactions.</td></tr>`;
+  }).join("") || `<tr><td colspan="6" class="muted">None.</td></tr>`;
 }
 
 function categoryOptions(selected) {
@@ -378,66 +379,59 @@ async function openRelabel(button, t) {
 
 const FREQ_LABEL = { weekly: "week", biweekly: "2 weeks", monthly: "month", quarterly: "quarter", yearly: "year" };
 
-// What's left to spend this month: projected savings minus the savings target. It counts the
-// bills and pay already tracked, not spending that hasn't happened yet, so it's the room
-// for everything else. Negative means short of target even if nothing more is spent.
-function disposableBlock(p) {
-  const short = p.disposable < -0.5, goal = p.target > 0;
-  const why = short
-    ? `Short of ${goal ? `the ${money(p.target)} target` : "zero"} even spending nothing more`
-    : "After bills and pay still to come";
-  return `<div class="disposable ${short ? "short" : ""}">
-    <div class="label">Disposable left this month</div>
-    <div class="value">${short ? "−" + money(-p.disposable) : money(p.disposable)}</div>
-    <div class="why">${why}</div>
-  </div>`;
+// What's left to spend this month: projected savings minus the savings target.
+function disposableRow(p) {
+  const short = p.disposable < -0.5;
+  return `<div class="row ${short ? "short" : ""}"><span>Left to spend</span><b>${short ? "−" + money(-p.disposable) : money(p.disposable)}</b></div>`;
 }
 
-// "$3,039 in bills still due and $13,439 in pay still coming by Nov 30"
-function projectionText(bills, pay, horizon) {
-  const parts = [bills > 0 && `${money(bills)} bills due`, pay > 0 && `${money(pay)} pay coming`].filter(Boolean);
-  return `${parts.join(" · ")} by ${fmtDate(horizon)}`;
+// "Earned $13,450 − spent $5,589 − $1,511 bills due + $3,400 pay coming by Nov 30"
+function projectionText(s, horizon) {
+  const parts = [`Earned ${money(s.income)}`, `spent ${money(s.spending)}`,
+    s.upcoming > 0 && `${money(s.upcoming)} bills due`].filter(Boolean).join(" − ");
+  const pay = s.income_due > 0 ? ` + ${money(s.income_due)} pay coming` : "";
+  return parts + pay + (horizon && (s.upcoming > 0 || s.income_due > 0) ? ` by ${fmtDate(horizon)}` : "");
 }
 
 function recurringCard(d) {
   const r = d.recurring;
   if (!r.items.length && !r.suggestions.length) {
     return `<section class="card"><div class="card-head"><h2>Recurring payments</h2><a href="/settings#recurring">Edit</a></div>
-      <p class="muted">Nothing tracked yet.</p></section>`;
+      <p class="muted">None.</p></section>`;
   }
   // A variable bill's amount is an estimate, so show what it has actually cost recently.
   const range = i => i.variable && i.recent_low != null && i.recent_high > i.recent_low
-    ? ` · ${money(i.recent_low, true)}\u2013${money(i.recent_high, true)}` : "";
+    ? `, ${money(i.recent_low, true)}\u2013${money(i.recent_high, true)}` : "";
   const state = i => {
     if (i.upcoming.length) {
       const when = i.upcoming.map(fmtDate).join(", ");
-      return i.overdue ? `<b>${money(i.upcoming_total)}</b> · overdue since ${fmtDate(i.next_due)}` : `<b>${money(i.upcoming_total)}</b> due ${when}`;
+      return i.overdue ? `<b>${money(i.upcoming_total)}</b> overdue since ${fmtDate(i.next_due)}` : `<b>${money(i.upcoming_total)}</b> due ${when}`;
     }
-    if (i.stale) return `No payment since ${fmtDate(i.last_paid || i.next_due)}. Cancelled?`;
-    if (!i.next_due) return "Set a next due date in Settings";
-    return `${i.last_paid ? `Paid ${fmtDate(i.last_paid)} · ` : ""}next ${fmtDate(i.next_due)}`;
+    if (i.stale) return `Missed since ${fmtDate(i.next_due)}`;
+    if (!i.next_due) return "No due date";
+    return `Next ${fmtDate(i.next_due)}`;
   };
   return `
     <section class="card">
       <div class="card-head"><h2>Recurring payments</h2><a href="/settings#recurring">Edit</a></div>
       ${r.items.map(i => `
         <div class="rec">
-          <div>${esc(i.name)}<div class="meta">${esc(i.person)} · every ${FREQ_LABEL[i.frequency]}${i.times_paid ? ` · paid ${i.times_paid}×` : ""}${i.category ? ` · <span class="pill">${esc(i.category_label)}</span>` : ""}</div></div>
+          <div>${esc(i.name)}<div class="meta">${esc(i.person)}, every ${FREQ_LABEL[i.frequency]}${i.category ? `, ${esc(i.category_label)}` : ""}</div></div>
           <div class="amt">${i.paid_back ? `<div class="was">${i.variable ? "~" : ""}${money(i.amount, true)}</div>` : ""}${i.income ? "+" : ""}${i.variable && !i.paid_back ? "~" : ""}${money(i.paid_back ? i.net_amount : i.amount, true)}</div>
-          <div class="meta">${i.last_paid ? `Last ${fmtDate(i.last_paid)}${i.last_pending ? ` <span class="pill">pending</span>` : ""}` : "Not paid yet"}${range(i)}</div>
+          <div class="meta">${i.last_paid ? `Paid ${fmtDate(i.last_paid)}${i.last_pending ? " (pending)" : ""}` : "Not paid yet"}${range(i)}</div>
           <div class="state">${state(i)}</div>
-          ${i.paid_back ? `<div class="rec-note">${money(i.paid_back.amount, true)}${i.paid_back.variable ? "ish" : ""} back each time from “${esc(i.paid_back.match)}” · ${i.paid_back.times} so far
+          ${i.paid_back ? `<div class="rec-note">${i.paid_back.variable ? "About " : ""}${money(i.paid_back.amount, true)} paid back each time (${esc(i.paid_back.match)})
             <button class="folds" data-paidback-clear="${esc(i.name)}|${esc(i.person)}">Stop</button></div>` : ""}
-          ${i.paid_back_suggestion ? `<div class="rec-note">${money(i.paid_back_suggestion.amount, true)} came back ${i.paid_back_suggestion.times}× after this, from “${esc(i.paid_back_suggestion.name)}”.
-            <button class="folds" data-paidback="${esc(i.name)}|${esc(i.person)}">Subtract automatically</button></div>` : ""}
+          ${i.paid_back_suggestion ? `<div class="rec-note">${money(i.paid_back_suggestion.amount, true)} came back ${i.paid_back_suggestion.times} times (${esc(i.paid_back_suggestion.name)})
+            <button class="folds" data-paidback="${esc(i.name)}|${esc(i.person)}">Subtract it</button></div>` : ""}
         </div>`).join("")}
       ${r.suggestions.length ? `
         <h3 class="sub-head">Looks recurring</h3>
         ${r.suggestions.map((sg, k) => `
           <div class="rec sug">
-            <div>${esc(sg.name)}<div class="meta">${esc(sg.person)} · every ${FREQ_LABEL[sg.frequency]} · paid ${sg.times_paid}×</div></div>
+            <div>${esc(sg.name)}<div class="meta">${esc(sg.person)}, every ${FREQ_LABEL[sg.frequency]}, ${sg.times_paid} payments</div></div>
             <div class="amt">${sg.variable ? "~" : ""}${money(sg.amount, true)}</div>
-            <div class="meta">Next ~${fmtDate(sg.next_due)}${sg.variable ? " · amount varies" : ""}</div>
+            <div class="meta">Next ${fmtDate(sg.next_due)}</div>
             <div class="btns"><button data-suggest-track="${k}">Track</button><button data-suggest-dismiss="${k}">Dismiss</button></div>
           </div>`).join("")}` : ""}
     </section>`;
@@ -634,8 +628,7 @@ function goalBars(d) {
   const goals = d.goals.filter(g => g.period_amount > 0.005);
   if (!goals.length) return "";
   const funded = goals.reduce((sum, g) => sum + g.period_funded, 0);
-  const extra = d.savings.saved - funded;
-  const unit = d.window.is_month ? "this month" : "this period";
+  const extra = d.savings.projected - funded;
   return `
     <div class="goalbars">
       ${goals.map(g => {
@@ -643,13 +636,13 @@ function goalBars(d) {
         return `
           <div class="goalbar ${hit ? "hit" : ""}">
             <div class="meter-head"><strong>${esc(g.name)}</strong>
-              <span class="sub">${hit ? `✓ Hit · ${money(g.period_amount)} ${unit}` : `${money(g.period_funded)} of ${money(g.period_amount)} ${unit} · ${money(g.period_amount - g.period_funded)} to go`}</span></div>
-            <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${g.period_amount}" aria-valuenow="${g.period_funded}" aria-label="${esc(g.name)} ${unit}">
+              <span class="sub">${money(g.period_funded)} / ${money(g.period_amount)}${hit ? "" : `, ${money(g.period_amount - g.period_funded)} short`}</span></div>
+            <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${g.period_amount}" aria-valuenow="${g.period_funded}" aria-label="${esc(g.name)}">
               <div class="fill ${hit ? "good" : ""}" style="width:${pct(g.period_funded, g.period_amount)}%"></div>
             </div>
           </div>`;
       }).join("")}
-      ${extra > 0.5 ? `<div class="meter-foot"><span>Extra beyond your goals ${unit}</span><span class="status">${money(extra)} surplus</span></div>` : ""}
+      ${extra > 0.5 ? `<div class="meter-foot"><span>Surplus</span><span class="status">${money(extra)}</span></div>` : ""}
     </div>`;
 }
 
@@ -668,59 +661,54 @@ function render(d) {
   }
 
   const s = d.savings, w = d.window;
-  const met = s.saved >= s.target;
-  const status = s.target <= 0 ? "No goals for this period" : savingsStatus(s.saved, s.target, w.past);
-  const period = w.is_month ? `in ${w.label}` : w.label;
+  const status = s.target <= 0 ? "" : savingsStatus(s.projected, s.target, w.past);
   const maxCat = Math.max(...d.categories.map(c => c.amount), 1);
 
   main.innerHTML = `
-    ${d.warnings.map(w => `<div class="warn">⚠ ${esc(w)} <a href="/connect">Fix on Connect page</a></div>`).join("")}
+    ${d.warnings.map(w => `<div class="warn">${esc(w)} <a href="/connect">Fix</a></div>`).join("")}
 
     <section class="card">
-      <div class="hero-label">Saved together ${period}</div>
-      <div class="hero">${money(s.saved)} <small>of ${money(s.target)} target</small></div>
+      <div class="hero-label">${w.past ? "Saved" : "Projected savings"}, ${esc(w.label)}</div>
+      <div class="hero">${money(s.projected)} <small>/ ${money(s.target)}</small></div>
       <div class="meter-foot">
-        <span>Earned ${money(s.income)} − spent ${money(s.spending)}</span>
+        <span>${projectionText(s, d.recurring.horizon)}</span>
         <span class="status">${status}</span>
       </div>
       ${goalBars(d)}
-      ${s.upcoming > 0 || s.income_due > 0 ? `<div class="projected"><span>${projectionText(s.upcoming, s.income_due, d.recurring.horizon)}</span>
-        <span><b>${money(s.projected)}</b> projected${s.target > 0 ? ` · ${s.projected >= s.target ? "✓ still on track" : `${money(s.target - s.projected)} short of target`}` : ""}</span></div>` : ""}
     </section>
 
     <section class="tiles">
       ${d.people.map(p => `
         <div class="tile">
           <div class="who">${esc(p.name)}</div>
-          ${disposableBlock(p)}
           <div class="row"><span>Earned</span><b>${money(p.income)}</b></div>
           <div class="row"><span>Spent</span><b>${money(p.spending)}</b></div>
-          <div class="row"><span>Saved</span><b>${money(p.saved)}</b></div>
-          ${p.upcoming > 0 ? `<div class="row"><span>Bills still due</span><b>−${money(p.upcoming)}</b></div>` : ""}
-          ${p.income_due > 0 ? `<div class="row"><span>Pay still coming</span><b>+${money(p.income_due)}</b></div>` : ""}
-          ${p.upcoming > 0 || p.income_due > 0 ? `<div class="row"><span>Projected</span><b>${money(p.projected)}</b></div>` : ""}
+          ${p.upcoming > 0 ? `<div class="row"><span>Bills due</span><b>−${money(p.upcoming)}</b></div>` : ""}
+          ${p.income_due > 0 ? `<div class="row"><span>Pay coming</span><b>+${money(p.income_due)}</b></div>` : ""}
+          <div class="row"><span>${w.past ? "Saved" : "Projected"}</span><b>${money(p.projected)}</b></div>
+          ${w.past ? "" : disposableRow(p)}
           ${p.target > 0 ? `
-            <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${p.target}" aria-valuenow="${p.saved}" aria-label="${esc(p.name)} saved">
-              <div class="fill ${p.saved >= p.target ? "good" : ""}" style="width:${pct(p.saved, p.target)}%"></div>
+            <div class="track" role="meter" aria-valuemin="0" aria-valuemax="${p.target}" aria-valuenow="${p.projected}" aria-label="${esc(p.name)} projected savings">
+              <div class="fill ${p.projected >= p.target ? "good" : ""}" style="width:${pct(p.projected, p.target)}%"></div>
             </div>
-            <div class="meter-foot"><span>Target ${money(p.target)}</span><span class="status">${savingsStatus(p.saved, p.target, w.past)}</span></div>` : ""}
-          <div class="share">${Math.round(p.share * 100)}% of each goal${d.manual_split ? "" : ` · ${d.share_days}-day income share`}</div>
+            <div class="meter-foot"><span>Target ${money(p.target)}</span><span class="status">${savingsStatus(p.projected, p.target, w.past)}</span></div>` : ""}
+          <div class="share">${Math.round(p.share * 100)}% of goals</div>
         </div>`).join("")}
     </section>
 
     <div class="grid2">
       <section class="card">
         <div class="card-head"><h2>Spending buckets</h2><a href="/settings#buckets">Edit</a></div>
-        ${d.buckets.length ? d.buckets.map(bucketMeter).join("") : `<p class="muted"><a href="/settings#buckets">Add a bucket</a></p>`}
-        ${d.buckets.length && d.no_detail_spending > 0 ? `<p class="muted">ⓘ ${money(d.no_detail_spending)} card spending without detail</p>` : ""}
+        ${d.buckets.length ? d.buckets.map(bucketMeter).join("") : `<p class="muted">None.</p>`}
+        ${d.buckets.length && d.no_detail_spending > 0 ? `<p class="muted">${money(d.no_detail_spending)} of card spending has no detail.</p>` : ""}
       </section>
       <section class="card">
         <div class="card-head"><h2>Savings goals${w.as_of < d.today ? ` <span class="muted">as of ${fmtDateYear(w.as_of)}</span>` : ""}</h2><a href="/settings#goals">Edit</a></div>
-        ${d.goals.length ? d.goals.map(goalMeter).join("") : `<p class="muted"><a href="/settings#goals">Add a goal</a></p>`}
+        ${d.goals.length ? d.goals.map(goalMeter).join("") : `<p class="muted">None.</p>`}
         ${d.goals.length ? `<div class="projected"><span>Surplus</span>
           <span>${d.people.map(p => `${esc(p.name)} <b>${s.surplus[p.name] < 0 ? "−" + money(-s.surplus[p.name]) : money(s.surplus[p.name])}</b>`).join(" · ")}</span></div>
 ` : ""}
-        <p class="muted">${money(s.saved_total)} saved together since ${fmtDateYear(d.track_start)}.</p>
+        <div class="projected"><span>Since ${fmtDateYear(d.track_start)}</span><b>${money(s.saved_total)}</b></div>
       </section>
     </div>
 
@@ -746,18 +734,18 @@ function render(d) {
         <button id="capply">Apply</button>
       </div>
     </div>
-    ${d.notes.map(n => `<div class="note">ⓘ ${esc(n)}</div>`).join("")}
+    ${d.notes.map(n => `<div class="note">${esc(n)}</div>`).join("")}
 
     <section class="card">
         <h2>Spending by category <span class="muted">${esc(d.view.label)}</span></h2>
         ${d.categories.length ? `<table><tbody>${d.categories.map(c => `
           <tr class="clickable" data-filter="${esc(c.code)}">
-            <td style="width:40%">${esc(c.name)}${c.no_detail ? " ⓘ" : ""}</td>
-            <td>${c.amount > 0 ? `<div class="bar" style="width:${c.amount / maxCat * 100}%"></div>` : `<span class="muted">money back</span>`}</td>
+            <td style="width:40%">${esc(c.name)}</td>
+            <td>${c.amount > 0 ? `<div class="bar" style="width:${c.amount / maxCat * 100}%"></div>` : ""}</td>
             <td class="num ${c.amount < 0 ? "in" : ""}">${c.amount < 0 ? "−" + money(-c.amount) : money(c.amount)}</td>
           </tr>`).join("")}
           <tr class="total"><td>Total spent</td><td></td><td class="num">${money(d.categories.reduce((sum, c) => sum + c.amount, 0))}</td></tr>
-          </tbody></table>` : `<p class="muted">No spending in this period.</p>`}
+          </tbody></table>` : `<p class="muted">None.</p>`}
     </section>
 
     <section class="card">
@@ -768,7 +756,7 @@ function render(d) {
       <p class="muted" id="txnsummary"></p>
       <div class="scroll">
         <table>
-          <thead><tr><th>Date</th><th>Who</th><th>Description</th><th>Category</th><th>Counted as</th><th class="num">Amount</th></tr></thead>
+          <thead><tr><th>Date</th><th>Who</th><th>Description</th><th>Category</th><th>Counts as</th><th class="num">Amount</th></tr></thead>
           <tbody id="txns"></tbody>
         </table>
       </div>

@@ -92,6 +92,7 @@
     svg g.line { transition: opacity .12s; }
     svg.focusing g.line:not(.focus) { opacity: .2; }
   </style>
+  <link rel="stylesheet" href="/static/plain.css">
   <link rel="stylesheet" href="/static/mobile.css">
 </head>
 <body>
@@ -142,15 +143,15 @@ function historyRows(d) {
   return d.history.slice(-HIST_RANGES[histRange][1]).map(r => {
     const vs = who.map(p => r.people[p]);
     const sum = k => vs.reduce((a, v) => a + v[k], 0);
-    return { month: r.month, partial: r.partial, income: sum("income"), spending: sum("spending"), saved: sum("saved"),
+    return { month: r.month, partial: r.partial, projected: r.projected, income: sum("income"), spending: sum("spending"), saved: sum("saved"),
              target: vs.every(v => v.target != null) ? sum("target") : null };
   });
 }
 
 function historyVerdict(r) {
-  if (r.target == null) return "No target: before tracking started";
-  if (r.saved >= r.target - 0.5) return `✓ Hit the ${money(r.target)} target`;
-  return r.partial ? `${money(r.target - r.saved)} to go this month` : `${money(r.target - r.saved)} short of target`;
+  if (r.target == null) return "No target";
+  if (r.saved >= r.target - 0.5) return "Hit target";
+  return `${money(r.target - r.saved)} short`;
 }
 
 function historySummary(d, rows) {
@@ -189,10 +190,10 @@ function drawHistory(d) {
   document.getElementById("histsummary").innerHTML = historySummary(d, rows);
   document.getElementById("histlegend").innerHTML = `<span><i class="key-saved"></i>Saved</span>`
     + (rows.some(r => r.target != null) ? `<span><i class="key-target"></i>Monthly savings target</span>` : "")
-    + (rows.some(r => r.partial) ? `<span><i class="key-open"></i>This month so far</span>` : "");
+    + (rows.some(r => r.partial) ? `<span><i class="key-open"></i>This month, projected</span>` : "");
   document.getElementById("histtable").innerHTML = `
     <thead><tr><th>Month</th><th class="num">Earned</th><th class="num">Spent</th><th class="num">Saved</th><th class="num">Target</th><th></th></tr></thead>
-    <tbody>${rows.map(r => `<tr><td>${fmtMonth(r.month)}${r.partial ? " (so far)" : ""}</td><td class="num">${money(r.income)}</td>
+    <tbody>${rows.map(r => `<tr><td>${fmtMonth(r.month)}${r.projected ? " (projected)" : r.partial ? " (so far)" : ""}</td><td class="num">${money(r.income)}</td>
       <td class="num">${money(r.spending)}</td><td class="num">${money(r.saved)}</td>
       <td class="num">${r.target == null ? "—" : money(r.target)}</td><td>${r.target == null ? "" : esc(historyVerdict(r))}</td></tr>`).join("")}</tbody>`;
 
@@ -259,7 +260,7 @@ function drawHistory(d) {
     const r = rows[i];
     highlight.setAttribute("x", m.left + band * i);
     highlight.setAttribute("visibility", "visible");
-    tip.innerHTML = `<div class="date">${fmtMonth(r.month)}${r.partial ? " · so far" : ""}${histWho ? ` · ${esc(histWho)}` : ""}</div>
+    tip.innerHTML = `<div class="date">${fmtMonth(r.month)}${r.projected ? ", projected" : r.partial ? ", so far" : ""}${histWho ? `, ${esc(histWho)}` : ""}</div>
       <div class="row"><span>Earned</span><b>${money(r.income)}</b></div>
       <div class="row"><span>Spent</span><b>${money(r.spending)}</b></div>
       <div class="row"><span>Saved</span><b>${money(r.saved)}</b></div>
@@ -501,39 +502,28 @@ function render(d) {
 
     <section class="card">
       <h2>Savings over time</h2>
-      <p class="scope" id="histscope"></p>
       <p class="hist-summary" id="histsummary"></p>
       <div class="legend" id="histlegend"></div>
       <div class="chart" id="histchart"></div>
-      <details class="table-view"><summary>Show as table</summary><div class="scroll"><table id="histtable"></table></div></details>
+      <details class="table-view"><summary>Table</summary><div class="scroll"><table id="histtable"></table></div></details>
     </section>
 
     <section class="card">
       <h2>Spending by category</h2>
-      <p class="scope" id="catscope"></p>
       <p class="muted">Finished months only.</p>
       <div class="legend toggles" id="catlegend"></div>
       <div class="chart" id="catchart"></div>
-      <details class="table-view"><summary>Show as table</summary><div class="scroll"><table id="cattable"></table></div></details>
+      <details class="table-view"><summary>Table</summary><div class="scroll"><table id="cattable"></table></div></details>
     </section>`;
   drawAll();
 }
 
-function scopeText(months) {
-  const who = histWho ? `<b>${esc(histWho)}</b> only` : `<b>${dash.people.map(esc).join(" + ")}</b> together`;
-  const span = months.length
-    ? `${fmtMonth(months[0].month, { month: "short", year: "numeric" })}–${fmtMonth(months[months.length - 1].month, { month: "short", year: "numeric" })}`
-    : "no months";
-  return `${who} · ${span}`;
-}
 
 function drawAll() {
   document.querySelectorAll("#ranges button").forEach(b => b.classList.toggle("on", b.dataset.range === histRange));
   document.querySelectorAll("#who button").forEach(b => b.classList.toggle("on", b.dataset.who === histWho));
   drawHistory(dash);
   drawCategories(dash);
-  document.getElementById("histscope").innerHTML = scopeText(historyRows(dash));
-  document.getElementById("catscope").innerHTML = scopeText(categoryMonths(dash));
 }
 
 function readHash() {

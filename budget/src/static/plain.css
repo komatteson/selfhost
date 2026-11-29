@@ -1,0 +1,112 @@
+/* One plain look for every page. Loaded after each page's own <style> and before
+   mobile.css, so it overrides the decoration there: no boxed cards, no pills, no rounded
+   tiles. Sections are separated by a rule, and colour is kept for meaning. */
+
+:root {
+  color-scheme: light;
+  --page: #ffffff; --surface: #ffffff; --border: #dcdcdc; --grid: #ececec;
+  --text: #161616; --text-2: #4a4a4a; --muted: #767676; --axis: #bdbdbd;
+  --accent: #1f5fbf; --track: #e6e6e6; --good: #2e7d32; --success-text: #2e7d32;
+  --critical: #c62828; --warning: #b26a00;
+  /* Connect page names */
+  --bg: var(--page); --card: var(--surface); --line: var(--border);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #121212; --surface: #121212; --border: #333333; --grid: #262626;
+    --text: #ececec; --text-2: #b8b8b8; --muted: #8a8a8a; --axis: #4a4a4a;
+    --accent: #6ea0e8; --track: #2c2c2c; --good: #66bb6a; --success-text: #66bb6a;
+    --critical: #ef6b6b; --warning: #e0a030;
+  }
+}
+
+body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--page); color: var(--text); }
+a { color: var(--accent); }
+
+/* Header: a plain line of links. */
+header { background: var(--page); padding: 12px 32px; gap: 16px; border-bottom: 1px solid var(--border); }
+header h1 { font-size: 16px; font-weight: 600; }
+nav { gap: 2px; }
+nav a { color: var(--muted); padding: 4px 8px; border-radius: 0; font-size: 14px; }
+nav a:hover { color: var(--text); }
+nav a.active { background: none; color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--text); }
+.badge { border-radius: 0; background: none !important; color: var(--warning) !important; padding: 0; font-size: 12px; }
+.synced, .slots { color: var(--muted); font-size: 12px; }
+
+/* Buttons */
+button { border-radius: 3px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; padding: 5px 12px; }
+button:hover { border-color: var(--text-2); }
+button.primary, .popover .actions .primary { background: var(--text); border-color: var(--text); color: var(--page); }
+#people button:not(.secondary) { background: var(--text); border-color: var(--text); color: var(--page); }
+#people button.secondary { background: var(--surface); color: var(--text); }
+input, select, textarea { border-radius: 3px !important; border-color: var(--border) !important; }
+
+/* Sections: no boxes. A rule above each one does the separating. */
+main { gap: 28px; }
+.card, .tile, .person { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.card, .person { border-top: 1px solid var(--border); padding-top: 14px; }
+main > .card:first-child, main > section.card:first-of-type { border-top: 0; padding-top: 0; }
+h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.person h2 { font-size: 13px; }
+.card-head { margin-bottom: 12px; }
+.card-head a { font-size: 13px; }
+.muted, .sub { color: var(--muted); }
+
+/* Big numbers: big, not huge. */
+.hero-label { font-size: 13px; color: var(--muted); }
+.hero { font-size: 34px; font-weight: 600; letter-spacing: -.01em; }
+.hero small { font-size: 16px; color: var(--muted); }
+.tiles { gap: 24px; }
+.tile .who, .tile .label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.tile .value { font-size: 22px; }
+.tile .row { font-size: 13px; }
+.tile .row b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.tile .row.short b { color: var(--critical); }
+.tile .share { font-size: 12px; }
+
+/* Bars: thin and square. */
+.track { height: 6px; border-radius: 0; background: var(--track); }
+.fill { border-radius: 0; }
+.goalbar .track { height: 8px; border-radius: 0; }
+.goalbar .fill { border-radius: 0; }
+.goalbar .meter-head strong { font-size: 14px; }
+.goalbar.hit .meter-head .sub { color: var(--success-text); font-weight: 400; }
+.bar { border-radius: 0; height: 6px; }
+.status { font-weight: 600; }
+
+/* Labels that used to be pills are just quiet text. */
+.pill { border: 0; border-radius: 0; padding: 0; font-size: 12px; color: var(--muted); }
+.chip { border-radius: 2px; background: var(--track); }
+
+/* Range and person pickers: text tabs. */
+.seg { background: none; border: 0; padding: 0; gap: 2px; border-radius: 0; }
+.seg button { border: 0; background: none; color: var(--muted); padding: 4px 8px; border-radius: 0; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: none; color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--text); }
+.filters h2 { font-size: 13px; }
+.filters { background: var(--page); }
+
+/* Tables */
+th { font-size: 12px; font-weight: 500; color: var(--muted); }
+td { border-bottom-color: var(--grid); }
+tr.clickable:hover td { background: var(--grid); }
+button.cat { border-bottom: 0; }
+button.cat:hover { text-decoration: underline; color: inherit; }
+button.track-btn, .folds, .row button.link, .legend .bulk button { border: 0; background: none; padding: 0 4px; font-size: 12px; color: var(--accent); }
+.folds:hover { text-decoration: underline; }
+
+/* Notes and warnings: a line of text with a coloured edge. */
+.note, .warn, .error { border-radius: 0; border: 0; border-left: 3px solid var(--border); background: none; padding: 4px 10px; color: var(--text-2); }
+.warn, .error { border-left-color: var(--warning); }
+
+/* Popups and tooltips */
+.popover { border-radius: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.15); border-color: var(--border); }
+.tooltip { border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+button.fold-pick { border-radius: 0; }
+.legend.toggles button, .legend button { border-radius: 0; }
+
+/* Settings and Connect */
+.savebar { background: var(--page); }
+.item { border-top-color: var(--grid); }
+#toast { border-radius: 3px; background: var(--text); color: var(--page); }

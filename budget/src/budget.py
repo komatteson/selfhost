@@ -377,6 +377,18 @@ def build_dashboard(items, cache, cfg, people, start=None, end=None, today=None,
     automatic = set(auto_offsets)
     recurring_paid = [[txns[by_id[t["id"]]] for t in paid] for paid in recurring_paid]
 
+    # Every savings figure for this month is projected: saved so far, less tracked bills
+    # still due before the month ends, plus tracked pay still coming. The headline, goals,
+    # surplus and history all use it, so they never disagree. At the start of the month it
+    # can look like the goals are already met; each purchase then eats the surplus, and
+    # after that the goals.
+    this_month = today.replace(day=1)
+    month_due = [recurring.item_status(i, paid, people, today, month_end(today), credits)
+                 for i, paid, credits in zip(recurring_items, recurring_paid, item_credits)]
+    bills_to_come = {p: sum(r["upcoming_total"] for r in month_due if r["person"] == p and not r["income"]) for p in people}
+    pay_to_come = {p: sum(r["upcoming_total"] for r in month_due if r["person"] == p and r["income"]) for p in people}
+    to_come = {p: pay_to_come[p] - bills_to_come[p] for p in people}
+
     for c in cards:
         if c["history_start"] and view_start < date.fromisoformat(c["history_start"]):
             notes.append(
@@ -430,6 +442,8 @@ def build_dashboard(items, cache, cfg, people, start=None, end=None, today=None,
         while m <= as_of:
             amounts = monthly_amounts(mine, saved, m)
             month_saved = saved_between(max(m, track_start), min(month_end(m), as_of), person)
+            if m == this_month:
+                month_saved += to_come[person]
             left, funded = max(0, month_saved), {}
             for g in mine:  # Already sorted by deadline.
                 funded[g["name"]] = min(left, amounts[g["name"]])
@@ -479,10 +493,12 @@ def build_dashboard(items, cache, cfg, people, start=None, end=None, today=None,
         while m <= as_of:
             tracked_month = m >= track_month
             lo, hi = max(m, track_start) if tracked_month else m, min(month_end(m), as_of)
-            row = {"month": m.isoformat(), "partial": hi < month_end(m), "people": {}}
+            row = {"month": m.isoformat(), "partial": hi < month_end(m), "projected": m == this_month, "people": {}}
             for person in people:
                 mine = [t for t in between(lo, hi) if t["person"] == person]
                 income, spending = net(mine)
+                if m == this_month:  # Projected, like everywhere else.
+                    income, spending = income + pay_to_come[person], spending + bills_to_come[person]
                 categories = {}
                 for t in mine:
                     if t["kind"] == "spending":
@@ -514,8 +530,11 @@ def build_dashboard(items, cache, cfg, people, start=None, end=None, today=None,
             status["category_label"] = detail_label(item["category"])
     # Bills still due come off projected savings; salary still due (a recurring item marked
     # `income`) is added. One-off income -- a gift, a bonus -- is never projected.
-    upcoming_for = {p: sum(r["upcoming_total"] for r in tracked if r["person"] == p and not r["income"]) for p in people}
-    income_due_for = {p: sum(r["upcoming_total"] for r in tracked if r["person"] == p and r["income"]) for p in people}
+    # A window that has already ended has nothing left to come: its projection is what was saved.
+    upcoming_for = {p: sum(r["upcoming_total"] for r in tracked if r["person"] == p and not r["income"])
+                    if in_window else 0 for p in people}
+    income_due_for = {p: sum(r["upcoming_total"] for r in tracked if r["person"] == p and r["income"])
+                      if in_window else 0 for p in people}
     recurring_ids = {t["id"]: i["name"] for i, paid in zip(recurring_items, recurring_paid) for t in paid}
 
     def shown(t):
@@ -647,7 +666,8 @@ def build_dashboard(items, cache, cfg, people, start=None, end=None, today=None,
             "upcoming": sum(upcoming_for.values()),
             "income_due": sum(income_due_for.values()),
             "projected": income - spending - sum(upcoming_for.values()) + sum(income_due_for.values()),
-            "saved_total": sum(saved_between(track_start, as_of, p) for p in people),
+            "saved_total": sum(saved_between(track_start, as_of, p) + (to_come[p] if as_of >= this_month else 0)
+                               for p in people),
             # Saved beyond the goals' monthly amounts (negative if spending outran income).
             "surplus": {p: sims[p][2] for p in people},
         },

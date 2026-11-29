@@ -59,6 +59,7 @@
     .savebar .msg { font-size: 14px; color: var(--text-2); max-width: 640px; }
     .savebar .msg.error { color: var(--critical); }
   </style>
+  <link rel="stylesheet" href="/static/plain.css">
   <link rel="stylesheet" href="/static/mobile.css">
 </head>
 <body>
@@ -148,7 +149,6 @@ function render() {
 
     <section class="card" id="rules">
       <h2>Category rules</h2>
-      <div class="muted">First match wins.</div>
       ${state.rules.length ? "" : `<div class="empty">None yet.</div>`}
       ${state.rules.map((r, i) => `
         <div class="row rule">
@@ -174,9 +174,9 @@ function render() {
           <label>Who pays<select data-list="recurring" data-i="${i}" data-field="person">
             ${r.person ? "" : `<option value="" selected>Choose…</option>`}${people.map(p => `<option ${p === r.person ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
           <label>Next due<input type="date" data-list="recurring" data-i="${i}" data-field="next" value="${esc(r.next || "")}"></label>
-          <label class="check" title="Amount changes each time">
+          <label class="check">
             <input type="checkbox" data-list="recurring" data-i="${i}" data-field="variable" ${r.variable ? "checked" : ""}>Varies</label>
-          <label class="check" title="Money coming in">
+          <label class="check">
             <input type="checkbox" data-list="recurring" data-i="${i}" data-field="income" ${r.income ? "checked" : ""}>Income</label>
           <button class="icon" title="Stop tracking" aria-label="Stop tracking ${esc(r.name)}" data-remove="recurring" data-i="${i}">×</button>
           ${r.paid_back || showPaidBack.has(i) ? `
