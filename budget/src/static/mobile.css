@@ -20,6 +20,8 @@ body { -webkit-text-size-adjust: 100%; }
   nav a { white-space: nowrap; padding: 6px 10px; }
 
   main { padding: 16px 16px 48px; gap: 16px; }
+  .card, .tile, .person { padding: 14px; }
+  main { gap: 12px; }
   .grid2, .tiles { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .hero { font-size: 38px; }
   .hero small { font-size: 16px; }

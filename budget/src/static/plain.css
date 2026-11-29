@@ -4,7 +4,7 @@
 
 :root {
   color-scheme: light;
-  --page: #ffffff; --surface: #ffffff; --border: #dcdcdc; --grid: #ececec;
+  --page: #f2f2f0; --surface: #ffffff; --border: #d9d9d6; --grid: #ececec;
   --text: #161616; --text-2: #4a4a4a; --muted: #767676; --axis: #bdbdbd;
   --accent: #1f5fbf; --track: #e6e6e6; --good: #2e7d32; --success-text: #2e7d32;
   --critical: #c62828; --warning: #b26a00;
@@ -14,7 +14,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #121212; --surface: #121212; --border: #333333; --grid: #262626;
+    --page: #0c0c0c; --surface: #191919; --border: #303030; --grid: #2a2a2a;
     --text: #ececec; --text-2: #b8b8b8; --muted: #8a8a8a; --axis: #4a4a4a;
     --accent: #6ea0e8; --track: #2c2c2c; --good: #66bb6a; --success-text: #66bb6a;
     --critical: #ef6b6b; --warning: #e0a030;
@@ -25,12 +25,14 @@ body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 a { color: var(--accent); }
 
 /* Header: a plain line of links. */
-header { background: var(--page); padding: 12px 32px; gap: 16px; border-bottom: 1px solid var(--border); }
+header { background: var(--surface); padding: 12px 32px; gap: 16px; border-bottom: 1px solid var(--border); }
 header h1 { font-size: 16px; font-weight: 600; }
 nav { gap: 2px; }
 nav a { color: var(--muted); padding: 4px 8px; border-radius: 0; font-size: 14px; }
 nav a:hover { color: var(--text); }
 nav a.active { background: none; color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--text); }
+/* Only worth a label when it isn't the real data. */
+.badge[data-env="production"], .badge.production { display: none; }
 .badge { border-radius: 0; background: none !important; color: var(--warning) !important; padding: 0; font-size: 12px; }
 .synced, .slots { color: var(--muted); font-size: 12px; }
 
@@ -42,12 +44,16 @@ button.primary, .popover .actions .primary { background: var(--text); border-col
 #people button.secondary { background: var(--surface); color: var(--text); }
 input, select, textarea { border-radius: 3px !important; border-color: var(--border) !important; }
 
-/* Sections: no boxes. A rule above each one does the separating. */
-main { gap: 28px; }
-.card, .tile, .person { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
-.card, .person { border-top: 1px solid var(--border); padding-top: 14px; }
-main > .card:first-child, main > section.card:first-of-type { border-top: 0; padding-top: 0; }
-h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+/* Sections: each one is a flat panel on the grey page, so they never run together. */
+main { gap: 20px; }
+.card, .tile, .person { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; box-shadow: none; padding: 18px 20px; }
+.tiles { gap: 20px; }
+.grid2 { gap: 20px; align-items: start; }
+h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2);
+  padding-bottom: 10px; border-bottom: 1px solid var(--grid); margin-bottom: 14px; }
+.card-head { border-bottom: 1px solid var(--grid); padding-bottom: 10px; margin-bottom: 14px; }
+.card-head h2, .filters h2 { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+.tile .who, .tile .label { padding-bottom: 8px; border-bottom: 1px solid var(--grid); margin-bottom: 8px; }
 .person h2 { font-size: 13px; }
 .card-head { margin-bottom: 12px; }
 .card-head a { font-size: 13px; }
@@ -57,8 +63,7 @@ h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacin
 .hero-label { font-size: 13px; color: var(--muted); }
 .hero { font-size: 34px; font-weight: 600; letter-spacing: -.01em; }
 .hero small { font-size: 16px; color: var(--muted); }
-.tiles { gap: 24px; }
-.tile .who, .tile .label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.tile .who, .tile .label { font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
 .tile .value { font-size: 22px; }
 .tile .row { font-size: 13px; }
 .tile .row b { font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -85,7 +90,7 @@ h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacin
 .seg button:hover { color: var(--text); }
 .seg button.on { background: none; color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--text); }
 .filters h2 { font-size: 13px; }
-.filters { background: var(--page); }
+.filters { background: var(--page); border-bottom: 0; }
 
 /* Tables */
 th { font-size: 12px; font-weight: 500; color: var(--muted); }
@@ -107,6 +112,6 @@ button.fold-pick { border-radius: 0; }
 .legend.toggles button, .legend button { border-radius: 0; }
 
 /* Settings and Connect */
-.savebar { background: var(--page); }
+.savebar { background: var(--surface); }
 .item { border-top-color: var(--grid); }
 #toast { border-radius: 3px; background: var(--text); color: var(--page); }
